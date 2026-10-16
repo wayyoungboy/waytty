@@ -24,7 +24,7 @@ struct SettingsView: View {
                 Section("连接仓库") {
                     Text(store.storageURL.path).font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
                     HStack { Button("导入 SSH Config…", action: store.importSSHConfig); Button("导出备份…", action: store.exportWorkspace) }
-                    Text("仓库保存在本机，含主机、密钥路径、隧道、笔记和命令。密码在终端交互输入，不保存到仓库。").font(.caption).foregroundStyle(.secondary)
+                    Text("仓库保存在本机，含主机、密钥路径、隧道和命令。密码在终端交互输入，不保存到仓库。").font(.caption).foregroundStyle(.secondary)
                 }
                 Section("关于") {
                     LabeledContent("waytty", value: "0.1.0")

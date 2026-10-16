@@ -12,7 +12,6 @@ struct ContentView: View {
             switch store.page {
             case .connections: ConnectionWorkspace()
             case .terminal: TerminalWorkspace()
-            case .notes: NotesView()
             case .snippets: SnippetsView()
             }
             statusBar

@@ -109,7 +109,7 @@ class _AccountVaultSectionState extends State<AccountVaultSection> {
       context,
       title: 'Restore cloud connections?',
       message:
-          'This replaces this device’s connection list and saved connection passwords. Local notes, private key files and other settings are kept.',
+          'This replaces this device’s connection list and saved connection passwords. Private key files and other settings are kept.',
       confirmLabel: 'Restore',
       destructive: true,
     );

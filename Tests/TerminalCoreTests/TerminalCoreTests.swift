@@ -98,7 +98,7 @@ final class TerminalCoreTests: XCTestCase {
     }
 
     func testWorkspaceRoundTripAndDuplicateRejection() throws {
-        var document = WorkspaceDocument(); document.hosts = [host()]; document.notes = [Note(title: "中文", body: "hello")]
+        var document = WorkspaceDocument(); document.hosts = [host()]
         let data = try JSONEncoder().encode(document)
         XCTAssertEqual(try JSONDecoder().decode(WorkspaceDocument.self, from: data), document)
         document.hosts.append(document.hosts[0])

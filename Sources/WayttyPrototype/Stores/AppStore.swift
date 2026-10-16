@@ -169,8 +169,7 @@ final class AppStore: ObservableObject {
             document.groups = Array(Set(document.groups + imported.groups)).sorted()
             document.tunnels += imported.tunnels.filter { t in !document.tunnels.contains { $0.id == t.id } }
             document.snippets += imported.snippets.filter { s in !document.snippets.contains { $0.id == s.id } }
-            document.notes += imported.notes.filter { n in !document.notes.contains { $0.id == n.id } }
-            save(); message = "已合并导入 \(additions.count) 个连接及命令、笔记和隧道。"
+            save(); message = "已合并导入 \(additions.count) 个连接及命令和隧道。"
         } catch { self.error = "导入失败：\(error.localizedDescription)" }
     }
     func exportWorkspace() {

@@ -43,8 +43,8 @@ Invoke-Native {
 } 'qjsbridge Windows build failed'
 
 $ReleaseDir = Join-Path $ProjectRoot 'crossplatform\app\build\windows\x64\runner\Release'
-$QjsDll = Join-Path $ProjectRoot 'crossplatform\packages\yourssh_script_engine\assets\native\windows\qjsbridge.dll'
-Copy-Item -Force $QjsDll (Join-Path $ReleaseDir 'qjsbridge.dll')
+$QjsDir = Join-Path $ProjectRoot 'crossplatform\packages\yourssh_script_engine\assets\native\windows'
+Copy-Item -Force (Join-Path $QjsDir '*.dll') $ReleaseDir
 
 Copy-Item -Force (Join-Path $ProjectRoot 'LICENSE') (Join-Path $ReleaseDir 'LICENSE.txt')
 Copy-Item -Force (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.md') (Join-Path $ReleaseDir 'THIRD_PARTY_NOTICES.md')

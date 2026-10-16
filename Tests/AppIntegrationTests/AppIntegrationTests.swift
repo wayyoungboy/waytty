@@ -5,7 +5,7 @@ import TerminalCore
 
 final class AppIntegrationTests: XCTestCase {
     @MainActor
-    func testPersistenceRestoresGroupsNotesAndFavorites() throws {
+    func testPersistenceRestoresGroupsAndFavorites() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("waytty-test-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("workspace.json")
@@ -13,11 +13,10 @@ final class AppIntegrationTests: XCTestCase {
         defer { store.stopAll() }
         var host = TerminalCore.Host(); host.name = "测试服务器"; host.address = "localhost"; host.favorite = true; host.group = "测试环境"
         try store.saveHost(host)
-        store.document.notes.append(Note(title: "部署", body: "测试笔记")); store.save()
+        store.save()
         let reloaded = AppStore(storageURL: url)
         defer { reloaded.stopAll() }
         XCTAssertEqual(reloaded.document.hosts, [host])
-        XCTAssertEqual(reloaded.document.notes.first?.body, "测试笔记")
         reloaded.filter = .favorites; XCTAssertEqual(reloaded.visibleHosts.count, 1)
         reloaded.search = "localhost"; XCTAssertEqual(reloaded.visibleHosts.count, 1)
         reloaded.search = "missing"; XCTAssertEqual(reloaded.visibleHosts.count, 0)

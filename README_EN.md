@@ -45,7 +45,7 @@ No account is needed for the local workspace. Choose English in Settings; your p
 | **Handle files** | SFTP, local and remote panels, transfer queues, remote editing, permissions and resumable transfers |
 | **Inspect hosts** | Linux overall / all-core / single-core CPU trends, memory, disk, load and network rates |
 | **Debug devices** | Serial settings and profiles, text / HEX transfers, log export, timed / file sends and control signals |
-| **Keep useful work** | Command snippets, Markdown notes, shortcuts and scripting tools |
+| **Keep useful work** | Command snippets, shortcuts and scripting tools |
 
 <details>
 <summary><strong>View actual application screens</strong></summary>
@@ -73,7 +73,7 @@ See [feature status](docs/PARITY.md) for implementation and validation details. 
 
 ## Local use and cloud backup
 
-**Local mode is always available.** Connections, groups, notes and preferences stay on your device. Passwords are entered manually. Pasted private keys can be saved encrypted with each connection and reused after unlocking once per app run. The app does not read the system keychain, private key files or SSH Agent. The app does not automatically scan other applications for saved connections or credentials.
+**Local mode is always available.** Connections, groups and preferences stay on your device. Passwords are entered manually. Pasted private keys can be saved encrypted with each connection and reused after unlocking once per app run. The app does not read the system keychain, private key files or SSH Agent. The app does not automatically scan other applications for saved connections or credentials.
 
 | Mode | Availability |
 | --- | --- |

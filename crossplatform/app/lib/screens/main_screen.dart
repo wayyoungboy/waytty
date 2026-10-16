@@ -20,7 +20,6 @@ import '../main.dart' show kAppVersion;
 import '../theme/app_theme.dart';
 import '../widgets/host_detail_panel.dart';
 import '../widgets/connection_center.dart';
-import 'notes_screen.dart';
 import 'mcp_screen.dart';
 import '../widgets/keychain_screen.dart';
 import '../widgets/known_hosts_screen.dart';
@@ -64,7 +63,7 @@ import '../models/vnc_session.dart';
 import '../widgets/vnc_workspace.dart';
 import '../services/storage_service.dart';
 
-enum NavSection { mcp, notes, hosts, keychain, portForwarding, sftp, knownHosts, recordings, audit, settings, plugins }
+enum NavSection { mcp, hosts, keychain, portForwarding, sftp, knownHosts, recordings, audit, settings, plugins }
 
 enum _SidePanel { none, host, newGroup, import }
 
@@ -740,7 +739,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           Expanded(
             child: Row(
               children: [
-                if (_nav != NavSection.hosts && _nav != NavSection.notes &&
+                if (_nav != NavSection.hosts &&
                     (!_viewingTerminal || sessions.isEmpty) &&
                     !(_nav == NavSection.sftp && _sftpConnectionNotifier.value))
                   _Sidebar(
@@ -1002,7 +1001,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
 
     return switch (_nav) {
-      NavSection.notes => const NotesScreen(),
       NavSection.mcp => const McpScreen(),
       NavSection.hosts => const SizedBox.shrink(),
       NavSection.keychain => const KeychainScreen(),
@@ -1358,9 +1356,6 @@ class _TopTabBar extends StatelessWidget {
           ),
           _PinnedTab(icon: Icons.terminal, label: tr(context, "本地终端"), active: false,
             onTap: () => onAddLocalSession()),
-          _PinnedTab(icon: Icons.description_outlined, label: tr(context, "笔记"),
-            active: nav == NavSection.notes && !viewingTerminal,
-            onTap: () => onNavSelect(NavSection.notes)),
           _PinnedTab(icon: Icons.grid_view, label: tr(context, "工具"),
             active: nav == NavSection.plugins && !viewingTerminal,
             onTap: () => onNavSelect(NavSection.plugins)),

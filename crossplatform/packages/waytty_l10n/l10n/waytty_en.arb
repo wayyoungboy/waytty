@@ -1469,5 +1469,6 @@
   "m_7712709ebab8": "Focus Pane Up",
   "m_a712d8a038e8": "Focus Pane Down",
   "m_e5032ed0eb7e": "{0} panes",
-  "m_c34a4c63f49f": "Too many terminals open (max {0}). Close some panes or tabs first."
+  "m_c34a4c63f49f": "Too many terminals open (max {0}). Close some panes or tabs first.",
+  "m_9a6f6b6c242f": "This replaces this device’s connection list and saved connection passwords. Private key files and other settings are kept."
 }

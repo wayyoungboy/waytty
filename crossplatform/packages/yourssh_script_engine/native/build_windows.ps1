@@ -47,8 +47,16 @@ $Sources = @(
 $IncludeQuickjs = Join-Path $NativeDir 'quickjs'
 $IncludeBridge = Join-Path $NativeDir 'bridge'
 
+# Windows PowerShell 5.1 drops quotes on native arguments. Without the
+# backslash escapes, CONFIG_VERSION becomes a bare number and QuickJS fails
+# to compile. PowerShell 7 keeps the quotes as written.
+if ($PSVersionTable.PSVersion.Major -ge 6) {
+    $VersionDef = '-DCONFIG_VERSION="2024-01-13"'
+} else {
+    $VersionDef = "-DCONFIG_VERSION=\`"2024-01-13\`""
+}
 & $Gcc -shared -O2 -std=gnu11 `
-    "-DCONFIG_VERSION=`"2024-01-13`"" `
+    $VersionDef `
     '-DCONFIG_BIGNUM' `
     "-I$IncludeQuickjs" `
     "-I$IncludeBridge" `
@@ -57,4 +65,11 @@ $IncludeBridge = Join-Path $NativeDir 'bridge'
     -lpthread
 if ($LASTEXITCODE -ne 0) { throw "gcc failed to build qjsbridge.dll (exit $LASTEXITCODE)" }
 if (-not (Test-Path $OutDll)) { throw "qjsbridge.dll not produced at $OutDll" }
+# The DLL imports the MinGW runtime. Keep those beside it so the app loads
+# without MinGW on PATH.
+$GccDir = Split-Path -Parent $Gcc
+foreach ($name in @('libgcc_s_seh-1.dll', 'libwinpthread-1.dll')) {
+    $src = Join-Path $GccDir $name
+    if (Test-Path $src) { Copy-Item -Force $src (Join-Path $OutDir $name) }
+}
 Write-Output "Built: $OutDll with $Gcc"

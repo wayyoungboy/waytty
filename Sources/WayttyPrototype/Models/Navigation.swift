@@ -4,9 +4,9 @@ import TerminalCore
 typealias Host = TerminalCore.Host
 
 enum WorkspacePage: String, CaseIterable {
-    case connections = "连接管理", terminal = "控制台", notes = "笔记", snippets = "命令库"
+    case connections = "连接管理", terminal = "控制台", snippets = "命令库"
     var symbol: String {
-        switch self { case .connections: return "link"; case .terminal: return "terminal"; case .notes: return "book.closed"; case .snippets: return "bolt" }
+        switch self { case .connections: return "link"; case .terminal: return "terminal"; case .snippets: return "bolt" }
     }
 }
 
