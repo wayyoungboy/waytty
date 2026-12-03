@@ -1,106 +1,106 @@
-<p align="center"><img src="website/favicon.svg" width="52" height="52" alt="waytty 标志"></p>
+<p align="center"><img src="website/favicon.svg" width="52" height="52" alt="waytty logo"></p>
 <h1 align="center">waytty</h1>
-<p align="center"><strong>连接远端，工作就在眼前。</strong></p>
-<p align="center">面向开发者与运维的开源终端工作区。<br>SSH、SFTP、主机监控与串口调试，收进一个顺手的工具。</p>
+<p align="center"><strong>Connect to your world. Stay in your flow.</strong></p>
+<p align="center">An open-source terminal workspace for developers and operations.<br>SSH, SFTP, host monitoring and serial debugging, together.</p>
 <p align="center">
-  <a href="https://github.com/wayyoungboy/waytty/releases/tag/v0.0.3"><strong>下载 macOS 版</strong></a> ·
-  <a href="https://wayyoungboy.github.io/waytty/">探索官网</a> ·
-  <a href="#快速开始">快速开始</a> ·
-  <a href="docs/PARITY.md">功能进展</a> ·
-  <a href="README_EN.md">English</a>
+  <a href="https://github.com/wayyoungboy/waytty/releases/tag/v0.0.3"><strong>Download for macOS</strong></a> ·
+  <a href="https://wayyoungboy.github.io/waytty/?lang=en">Explore the website</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/PARITY.md">Feature status</a> ·
+  <a href="README_ZH.md">简体中文</a>
 </p>
 
-[![waytty 官网工作区示意：终端、连接与主机监控](docs/screenshots/workspace-demo.png)](https://wayyoungboy.github.io/waytty/)
-<p align="center"><sub>官网交互示意，使用虚构主机与示例输出，非应用截图。真实界面见下文。</sub></p>
-<p align="center"><strong>本地免登录</strong> &nbsp; / &nbsp; <strong>简体中文 · English</strong> &nbsp; / &nbsp; <strong>MIT 开源</strong></p>
+[![waytty website workspace illustration: terminal, connections and monitoring](docs/screenshots/workspace-demo.png)](https://wayyoungboy.github.io/waytty/?lang=en)
+<p align="center"><sub>Website illustration with fictional hosts and sample output, not an app screenshot. See actual app views below.</sub></p>
+<p align="center"><strong>No account required</strong> &nbsp; / &nbsp; <strong>English · 简体中文</strong> &nbsp; / &nbsp; <strong>Open source · MIT</strong></p>
 
-## 下载
+## Download
 
-当前版本为 **v0.0.3**：macOS Universal 安装包（Apple Silicon / Intel），并首次提供 Windows 与 Android 预览包。
+The current release is **v0.0.3**: a macOS Universal package (Apple Silicon / Intel), plus the first Windows and Android preview packages.
 
-| 平台 | 支持情况 | 获取 |
+| Platform | Support | Get the app |
 | --- | --- | --- |
-| **macOS** | 12+，Universal：Apple Silicon / Intel | [下载 ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-macos-universal.zip) |
-| **Windows** | x64 便携 ZIP（非安装包）；**尚未完成目标设备验收** | [下载 ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-windows-x64.zip) |
-| **Android 平板** | **调试签名预览版**：不可用于生产；无法原地升级到未来正式签名版本，届时可能需先卸载（请先导出连接备份）；**尚未完成目标设备验收** | [universal APK](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-universal.apk) · [arm64-v8a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-arm64-v8a.apk) · [armeabi-v7a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-armeabi-v7a.apk) · [x86_64](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-x86_64.apk) |
+| **macOS** | 12+, Universal: Apple Silicon / Intel | [Download ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-macos-universal.zip) |
+| **Windows** | x64 portable ZIP (not an installer); **not yet validated on target devices** | [Download ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-windows-x64.zip) |
+| **Android tablets** | **Debug-signed preview**: not for production; cannot upgrade in place to a future release-signed build, which may require uninstalling first (export a connection backup beforehand); **not yet validated on target devices** | [universal APK](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-universal.apk) · [arm64-v8a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-arm64-v8a.apk) · [armeabi-v7a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-armeabi-v7a.apk) · [x86_64](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-x86_64.apk) |
 
-[发布说明](https://github.com/wayyoungboy/waytty/releases/tag/v0.0.3) · [SHA-256 校验文件](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/SHA256SUMS.txt) · [升级与数据迁移](docs/UPGRADING.md)
+[Release notes](https://github.com/wayyoungboy/waytty/releases/tag/v0.0.3) · [SHA-256 checksums](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/SHA256SUMS.txt) · [Upgrading and migration](docs/UPGRADING.md)
 
-> macOS 版本目前为 ad-hoc 签名，尚未完成 Developer ID 签名与 Apple 公证。首次打开如被拦截，请先核对来源和校验值，再按「系统设置 → 隐私与安全性」中的提示操作。无需关闭系统安全机制。升级前请保留连接和文件副本。
+> The macOS build is ad-hoc signed, without Developer ID signing or Apple notarization. If macOS blocks the first launch, verify the source and checksum, then follow its **System Settings → Privacy & Security** prompt. There is no need to disable system security. Keep a copy of your connections and files before upgrading.
 
-## 快速开始
+## Quick start
 
-1. **下载并安装。** 从发布页获取 ZIP 与 `SHA256SUMS.txt`，核对 SHA-256。解压后将 `waytty.app` 放入「应用程序」。
-2. **连接第一台主机。** 进入「连接 → SSH → 新建连接」，填写地址、端口、用户名及认证信息。首次连接时核对服务器主机指纹。
-3. **接着完成工作。** 在终端中执行命令，用 SFTP 传输和编辑文件，打开监控查看 Linux 主机状态。调试硬件则进入「连接 → 串口」。
+1. **Download and install.** Get the ZIP and `SHA256SUMS.txt` from the release page. Verify the checksum, extract the archive and move `waytty.app` to Applications.
+2. **Connect to your first host.** Choose Connections → SSH → New connection. Enter the address, port, username and authentication details. Verify the server fingerprint on first connection.
+3. **Keep work moving.** Run commands in the terminal, transfer and edit files with SFTP, and inspect Linux host metrics in the monitor. For hardware, choose Connections → Serial.
 
-无需账号即可使用本地工作区；界面语言可在设置中切换并保存。离线时可以管理本机资料，连接远程主机仍需网络。
+No account is needed for the local workspace. Choose English in Settings; your preference survives restarts. Local data can be managed offline. Remote connections still require a network.
 
-## 从连接到排查
+## From connection to resolution
 
-| 工作环节 | 核心能力 |
+| Workflow | Core capabilities |
 | --- | --- |
-| **整理连接** | SSH / Telnet、多级分组、收藏、最近访问、搜索与批量连接；手动输入密码或完整私钥，支持跳板链与代理；不自动读取钥匙串、密钥文件或 SSH Agent |
-| **操作终端** | 多标签、递归分屏（左右/上下、可嵌套）、广播输入、搜索、会话录制与会话模板 |
-| **处理文件** | SFTP、本地与远程面板、传输队列、远程编辑、权限管理与断点续传 |
-| **查看状态** | Linux CPU 总体 / 全部核心 / 单核心趋势，内存、磁盘、负载与网卡速率 |
-| **调试设备** | 串口参数与配置保存、文本 / HEX 收发、记录导出、定时 / 文件发送和控制信号 |
-| **复用经验** | 命令片段、快捷键与脚本工具 |
+| **Organize connections** | SSH / Telnet, nested groups, favorites, recent hosts, search and batch connections; manually entered passwords/private keys, jump chains and proxies; no automatic keychain, key-file or SSH Agent access |
+| **Work in terminals** | Tabs, recursive split panes (left/right & top/bottom, nestable), broadcast input, search, session recording and templates |
+| **Handle files** | SFTP, local and remote panels, transfer queues, remote editing, permissions and resumable transfers |
+| **Inspect hosts** | Linux overall / all-core / single-core CPU trends, memory, disk, load and network rates |
+| **Debug devices** | Serial settings and profiles, text / HEX transfers, log export, timed / file sends and control signals |
+| **Keep useful work** | Command snippets, shortcuts and scripting tools |
 
 <details>
-<summary><strong>查看真实应用界面</strong></summary>
+<summary><strong>View actual application screens</strong></summary>
 
-**连接管理** — 分组、收藏和搜索。截图为无真实主机信息的空白工作区。
+**Connections** — Groups, favorites and search in an empty demo workspace with no real host information.
 
-![waytty 中文连接管理界面](docs/screenshots/connections-zh.png)
+![waytty English connection manager](docs/screenshots/connections-en.png)
 
-**串口调试** — 在连接前配置端口与参数。真实硬件兼容性仍在验证。
+**Serial debugging** — Configure the port and parameters before connecting. Physical hardware validation is ongoing.
 
-![waytty 串口配置界面](docs/screenshots/serial-zh.png)
+![waytty serial settings, Chinese interface](docs/screenshots/serial-zh.png)
 
-**主机监控** — 真实 Flutter 界面使用测试数据渲染。
+**Host monitoring** — Real Flutter UI rendered with fixture data.
 
 <p>
-  <img src="docs/screenshots/cpu-all-cores-zh-fixture.png" alt="CPU 全部核心趋势，测试数据" width="260">
-  <img src="docs/screenshots/cpu-single-core-zh-fixture.png" alt="单个 CPU 核心趋势，测试数据" width="260">
+  <img src="docs/screenshots/cpu-all-cores-zh-fixture.png" alt="All CPU cores and trends, fixture data" width="260">
+  <img src="docs/screenshots/cpu-single-core-zh-fixture.png" alt="Single-core CPU trend, fixture data" width="260">
 </p>
 
-[主机监控说明](docs/MONITORING.md) · [串口使用说明](docs/SERIAL.md)
+[Monitoring guide](docs/MONITORING.md) · [Serial guide](docs/SERIAL.md)
 
 </details>
 
-完整功能与验收状态见[功能进展](docs/PARITY.md)。流式 AI 对话和本地 MCP 基础已存在；自动诊断、受控执行与验证仍属于[运维助手规划](docs/plans/AI_OPERATIONS_ASSISTANT.md)。RDP 不在当前范围内，VNC 暂未启用。
+See [feature status](docs/PARITY.md) for implementation and validation details. Streaming AI chat and local MCP foundations exist; automated diagnosis, controlled execution and verification remain part of the [planned operations assistant](docs/plans/AI_OPERATIONS_ASSISTANT.md). RDP is outside the current scope; VNC is not enabled.
 
-## 本地使用与云端备份
+## Local use and cloud backup
 
-**本地模式始终可用。** 连接、分组与偏好保存在本机，连接密码手动输入；手动粘贴的私钥可随连接在本地加密保存，重启后解锁一次即可复用。不读取系统钥匙串、私钥文件或 SSH Agent。应用不会自动扫描其他软件保存的连接或凭证。
+**Local mode is always available.** Connections, groups and preferences stay on your device. Passwords are entered manually. Pasted private keys can be saved encrypted with each connection and reused after unlocking once per app run. The app does not read the system keychain, private key files or SSH Agent. The app does not automatically scan other applications for saved connections or credentials.
 
-| 模式 | 状态与使用方式 |
+| Mode | Availability |
 | --- | --- |
-| **本地离线** | 无需注册。管理本机资料，按需连接远端。 |
-| **邮箱账号云端备份** | 开发预览，**不在 v0.0.3 下载包中**。客户端与独立服务端代码已实现，生产服务与邮件投递尚待配置、联调。 |
-| **自建账号服务** | 独立 API，默认 SQLite、可切换 MySQL。邮箱验证和 SMTP 由服务端配置；客户端仅需 HTTPS 服务地址。 |
+| **Local & offline** | No registration. Manage local data and connect to remote hosts as needed. |
+| **Email-account cloud backup** | Development preview, **not in the v0.0.3 download**. Client and standalone server code are implemented; production service configuration and email delivery testing remain pending. |
+| **Self-hosted account service** | Standalone API with SQLite by default and optional MySQL. Email verification and SMTP run on your server; clients only need its HTTPS URL. |
 
-邮箱账号方案使用 **邮箱 + 9–16 位登录密码**，注册后通过 **6 位邮件验证码** 验证邮箱归属。连接设置与连接密码先在客户端加密，再显式保存到云端；恢复时需要独立的保险库密码。私钥文件、AI 密钥及设备设置不在账号备份范围内。
+The email-account flow uses an **email address and a 9–16 character login password**, followed by a **6-digit email verification code** at registration. Connection settings and connection passwords are encrypted on the client before an explicit cloud save. A separate vault password is required to restore them. Private key files, AI keys and device settings are not included in account backups.
 
-备份采用手动保存 / 恢复，尚无自动合并和版本历史。**遗失保险库密码无法通过重置登录密码恢复密文。** 完整备份范围、加密说明与部署步骤见[账号与云端备份文档](docs/CLOUD_ACCOUNT.md)。服务端独立维护于 [waytty_server](https://github.com/wayyoungboy/waytty_server)。
+Backup uses manual save / restore, without automatic merging or version history. **Resetting a login password cannot recover a lost vault password.** See [account and cloud backup documentation](docs/CLOUD_ACCOUNT.md) for scope, encryption and deployment. The backend is maintained separately in [waytty_server](https://github.com/wayyoungboy/waytty_server).
 
-## 从源码运行
+## Build from source
 
-主应用使用 **Flutter + Dart**，位于 `crossplatform/app`。已验证环境：Flutter **3.47.2** / Dart **3.13.2**；macOS 需要 Xcode、CocoaPods，以及 Homebrew 的 `automake`、`libtool`。可通过 `WAYTTY_FLUTTER` 指定 Flutter 可执行文件。
+The main application uses **Flutter + Dart** in `crossplatform/app`. Validated environment: Flutter **3.47.2** / Dart **3.13.2**. macOS requires Xcode, CocoaPods, and Homebrew `automake` / `libtool`. Set `WAYTTY_FLUTTER` to use a specific Flutter executable.
 
 ```sh
 git clone https://github.com/wayyoungboy/waytty.git
 cd waytty
 
-./script/build_and_run.sh --verify  # 编译、签名并检查启动
-./script/check_crossplatform.sh    # 本地化、静态分析与测试
+./script/build_and_run.sh --verify  # Build, sign and check launch
+./script/check_crossplatform.sh    # Localization, static analysis and tests
 ```
 
-使用 `./script/build_and_run.sh --release` 生成 Release 应用及 ZIP 并启动。产物为 `dist/waytty.app`、`dist/waytty-macos.zip`。Windows 与 Android 的入口分别为 `script/build_windows.ps1`、`script/build_android.sh`，需要对应系统或 SDK；CI 工作流见 `.github/workflows/windows-android.yml`（产出便携 ZIP / APK+AAB，不等于目标设备已验收）。根目录 SwiftPM 工程为早期参考原型。
+Use `./script/build_and_run.sh --release` to produce and launch a Release app and ZIP. Outputs: `dist/waytty.app` and `dist/waytty-macos.zip`. Windows and Android entry points are `script/build_windows.ps1` and `script/build_android.sh`; they need the corresponding platform or SDK. CI packaging lives in `.github/workflows/windows-android.yml` (portable ZIP / APK+AAB; not the same as target-device acceptance). The root SwiftPM project is an earlier reference prototype.
 
 <details>
-<summary>隔离的 SSH / SFTP 测试</summary>
+<summary>Isolated SSH / SFTP tests</summary>
 
 ```sh
 python3 -m venv /tmp/waytty-ssh-fixture
@@ -108,21 +108,25 @@ python3 -m venv /tmp/waytty-ssh-fixture
 WAYTTY_SSH_FIXTURE_PYTHON=/tmp/waytty-ssh-fixture/bin/python ./script/check_crossplatform.sh
 ```
 
-未设置该变量时，真实 SSH / SFTP fixture 测试会跳过。测试不访问用户已保存的服务器。账号 API 的 SQLite / MySQL 集成测试见独立服务端仓库。
+Without this variable, real SSH / SFTP fixture tests are skipped. Tests do not connect to your saved servers. SQLite / MySQL account API integration tests live in the separate server repository.
 
 </details>
 
-## 文档与参与
+## Documentation and contributing
 
-| 你想做什么 | 阅读 |
+Most technical guides are currently in Chinese.
+
+| You want to… | Start here |
 | --- | --- |
-| 确认可用功能与平台状态 | [功能进展](docs/PARITY.md) · [验证记录](docs/VERIFICATION.md) |
-| 了解工程与数据存储 | [架构说明](docs/ARCHITECTURE.md) · [云端备份](docs/CLOUD_ACCOUNT.md) |
-| 改进代码或翻译 | [本地化指南](docs/LOCALIZATION.md) · [上游信息](crossplatform/UPSTREAM.md) |
-| 维护官网与发布版本 | [官网开发](website/README.md) · [发布流程](docs/RELEASE.md) · [隐私检查](docs/PRIVACY_REVIEW.md) |
+| Check features and platform support | [Feature status](docs/PARITY.md) · [Verification notes](docs/VERIFICATION.md) |
+| Understand architecture and storage | [Architecture](docs/ARCHITECTURE.md) · [Cloud backup](docs/CLOUD_ACCOUNT.md) |
+| Improve code or translations | [Localization](docs/LOCALIZATION.md) · [Upstream information](crossplatform/UPSTREAM.md) |
+| Maintain the website or releases | [Website development](website/README.md) · [Release process](docs/RELEASE.md) · [Privacy checks](docs/PRIVACY_REVIEW.md) |
 
-欢迎提交问题、建议与 Pull Request。[反馈问题](https://github.com/wayyoungboy/waytty/issues)时，请附应用版本、系统版本、复现步骤和预期结果。分享日志或截图前，请移除真实主机地址、账号和凭据。
+Issues, ideas and pull requests are welcome. [Report a problem](https://github.com/wayyoungboy/waytty/issues) with the app version, operating system, reproduction steps and expected behavior. Remove real host addresses, accounts and credentials from logs and screenshots.
 
-## 许可与致谢
+## License and acknowledgements
 
-waytty 使用 [MIT 许可证](LICENSE)，基于 MIT 许可的 YourSSH 修改。感谢上游作者与依赖项目维护者。第三方版权、许可与来源信息见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [UPSTREAM.md](crossplatform/UPSTREAM.md)，并随源码和应用分发。
+waytty is [MIT licensed](LICENSE), based on the MIT-licensed YourSSH project. Thanks to upstream authors and dependency maintainers. Third-party attribution, licenses and source information are preserved in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [UPSTREAM.md](crossplatform/UPSTREAM.md), and distributed with the source and application.
+
+Legacy sync-code access has been removed; existing installations return to local mode. QR transfer remains available. Realtime terminal sharing is temporarily unavailable pending a self-hosted transport. See [migration notes](docs/UPGRADING.md).

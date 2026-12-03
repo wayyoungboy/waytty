@@ -1,6 +1,6 @@
 # YourSSH — Flutter App
 
-See the [root README](../README.md) for full documentation.
+See the [root README](../../README.md) for full documentation.
 
 ## Quick Start
 

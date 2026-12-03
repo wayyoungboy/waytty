@@ -2,7 +2,7 @@
 
 默认中文、可切换 English 的响应式静态官网。产品叙事依次为：终端工作区 → 常用工作流 → 真实应用界面 → 本地与云端 → 下载与安装 → 常见问题。
 
-官网、[中文 README](../README.md) 与 [English README](../README_EN.md) 使用相同的产品定位、下载版本和功能边界。当前下载指向 **v0.0.1 macOS Universal**；邮箱账号备份明确标为开发预览，不代表已部署的公共服务。
+官网、[中文 README](../README_ZH.md) 与 [English README](../README.md) 使用相同的产品定位、下载版本和功能边界。当前下载指向 **v0.0.1 macOS Universal**；邮箱账号备份明确标为开发预览，不代表已部署的公共服务。
 
 ## 页面与设计
 

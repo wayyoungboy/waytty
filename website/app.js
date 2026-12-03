@@ -52,7 +52,7 @@
       image.closest("a").href = image.src;
     }
     for (const link of document.querySelectorAll("[data-doc-link]")) {
-      link.href = `https://github.com/wayyoungboy/waytty/blob/main/${english ? "README_EN.md" : "README.md"}`;
+      link.href = `https://github.com/wayyoungboy/waytty/blob/main/${english ? "README.md" : "README_ZH.md"}`;
     }
     document.querySelector('meta[name="description"]').content = english
       ? "An open-source terminal workspace for developers and operations. SSH, SFTP, Linux monitoring and serial debugging. Local use without an account. Download the macOS release."
