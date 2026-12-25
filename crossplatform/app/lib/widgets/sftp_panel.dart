@@ -57,6 +57,8 @@ class SftpPanel extends StatefulWidget {
 
 class _SftpPanelState extends State<SftpPanel> {
   int _loadGeneration = 0;
+  bool _followTerminal = false;
+  String? _lastTerminalPath;
 
   @override
   void initState() {
@@ -100,9 +102,31 @@ class _SftpPanelState extends State<SftpPanel> {
     };
   }
 
-  // No didUpdateWidget host handling: the dual-panel screen keys this panel
-  // by host id, so a source switch always recreates the State and initState
-  // performs the (possibly remembered) initial load.
+  // Each terminal owns a keyed panel. Only follow new directory reports
+  // while it is visible. Returning to it consumes the latest path once.
+  void _followIfNeeded() {
+    final path = widget.terminalPath;
+    if (!_followTerminal ||
+        path == null ||
+        !path.startsWith('/') ||
+        path == _lastTerminalPath ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_followTerminal ||
+          widget.terminalPath != path ||
+          !TickerMode.valuesOf(context).enabled ||
+          _lastTerminalPath == path) {
+        return;
+      }
+      _lastTerminalPath = path;
+      if (_normalizeRemotePath(path) != widget.provider.currentPath) {
+        _loadDirectory(path);
+      }
+    });
+  }
 
   /// Loads [path] and records it in the back/forward history (via setPath).
   Future<void> _loadDirectory(String path) async {
@@ -300,6 +324,7 @@ class _SftpPanelState extends State<SftpPanel> {
     if (widget.host == null) {
       return _buildEmptyState();
     }
+    _followIfNeeded();
     return ChangeNotifierProvider.value(
       value: widget.provider,
       child: Consumer<SftpPanelProvider>(
@@ -672,7 +697,7 @@ class _SftpPanelState extends State<SftpPanel> {
               editablePath: prov.currentPath,
             ),
           ),
-          if (widget.treeCache != null)
+          if (widget.treeCache != null) ...[
             IconButton(
               tooltip: tr(context, 'Go to terminal directory'),
               onPressed: widget.terminalPath == null
@@ -681,8 +706,26 @@ class _SftpPanelState extends State<SftpPanel> {
               icon: const Icon(Icons.my_location, size: 14),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ),
+            IconButton(
+              tooltip: tr(context, _followTerminal
+                  ? 'Stop following terminal directory'
+                  : 'Follow terminal directory'),
+              isSelected: _followTerminal,
+              onPressed: widget.terminalPath == null && !_followTerminal
+                  ? null
+                  : () => setState(() {
+                      _followTerminal = !_followTerminal;
+                      _lastTerminalPath = null;
+                    }),
+              icon: const Icon(Icons.sync, size: 15),
+              selectedIcon: const Icon(Icons.sync, size: 15, color: Color(0xFF45B57A)),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            ),
+          ],
           IconButton(
             icon: const Icon(Icons.refresh, size: 13, color: Color(0xFF555555)),
             onPressed: () => _loadDirectory(prov.currentPath),

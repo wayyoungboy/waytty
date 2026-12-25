@@ -4589,5 +4589,86 @@
   ],
   "Too many terminals open (max {0}). Close some panes or tabs first.": [
     "manual"
+  ],
+  "System": [
+    "manual"
+  ],
+  "Latency": [
+    "manual"
+  ],
+  "Information": [
+    "manual"
+  ],
+  "Manage protocols": [
+    "manual"
+  ],
+  "Column settings": [
+    "manual"
+  ],
+  "Restore defaults": [
+    "manual"
+  ],
+  "Global search": [
+    "manual"
+  ],
+  "New tab": [
+    "manual"
+  ],
+  "Search name, address or tag": [
+    "manual"
+  ],
+  "Search scope": [
+    "manual"
+  ],
+  "Current group": [
+    "manual"
+  ],
+  "Hide addresses": [
+    "manual"
+  ],
+  "Show addresses": [
+    "manual"
+  ],
+  "Local storage": [
+    "manual"
+  ],
+  "Cloud backup": [
+    "manual"
+  ],
+  "Collapse all": [
+    "manual"
+  ],
+  "Select visible connections": [
+    "manual"
+  ],
+  "Refresh connected sessions": [
+    "manual"
+  ],
+  "Latency is available for connected SSH sessions": [
+    "manual"
+  ],
+  "Copy address": [
+    "manual"
+  ],
+  "{0} cores": [
+    "manual"
+  ],
+  "{0} RAM": [
+    "manual"
+  ],
+  "{0} disk": [
+    "manual"
+  ],
+  "Action failed: {0}": [
+    "manual"
+  ],
+  "Connection failed: {0}": [
+    "manual"
+  ],
+  "Follow terminal directory": [
+    "manual"
+  ],
+  "Stop following terminal directory": [
+    "manual"
   ]
 }

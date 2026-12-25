@@ -236,6 +236,41 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('following the shell is opt-in, per session and paused offstage', (tester) async {
+    final a = session('shared');
+    final b = session('shared');
+    void cwd(SshSession s, String path) =>
+        shell.handleOsc(s.id, '7', ['file://fixture$path'], 0);
+    sessions.select(a);
+    cwd(a, '/home');
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('跟随终端目录'));
+    await tester.pumpAndSettle();
+    cwd(a, '/var/log');
+    await tester.pumpAndSettle();
+    expect(transfer.calls, ['shared:/home', 'shared:/var/log']);
+    sessions.select(b);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('停止跟随终端目录'), findsNothing);
+    cwd(b, '/etc');
+    cwd(a, '/tmp');
+    await tester.pumpAndSettle();
+    cwd(a, '/srv/project');
+    await tester.pumpAndSettle();
+    expect(transfer.calls, ['shared:/home', 'shared:/var/log', 'shared:/']);
+    sessions.select(a);
+    await tester.pumpAndSettle();
+    expect(transfer.calls.last, 'shared:/srv/project');
+    await tester.tap(find.byTooltip('停止跟随终端目录'));
+    await tester.pumpAndSettle();
+    cwd(a, '/usr');
+    await tester.pumpAndSettle();
+    expect(transfer.calls.length, 4);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('terminal directory is explicit and survives a new session on the same host', (tester) async {
     final a = session('shared');
     sessions.select(a);

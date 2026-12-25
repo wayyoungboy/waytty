@@ -90,7 +90,7 @@ class _NotificationBellBtnState extends State<NotificationBellBtn> {
                       size: 16,
                       color: _hovered
                           ? const Color(0xFFAAAAAA)
-                          : const Color(0xFF555555),
+                          : const Color(0xFFCCCCCC),
                     ),
                     if (unread > 0)
                       Positioned(

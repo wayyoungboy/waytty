@@ -8,6 +8,7 @@ import '../models/network_stats.dart';
 import '../models/ssh_session.dart';
 import '../models/system_snapshot.dart';
 import '../providers/session_provider.dart';
+import '../providers/host_provider.dart';
 import '../services/firewall_status_service.dart';
 import '../services/ssh_service.dart';
 import '../services/system_stats_service.dart';
@@ -171,6 +172,7 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
       sshService: ssh,
       onUpdate: (s) {
         if (!mounted) return;
+        context.read<HostProvider?>()?.rememberCapacity(widget.host, s);
         setState(() {
           _rates.clear();
           final previous = _snapshot;

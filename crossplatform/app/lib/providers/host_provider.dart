@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/host.dart';
+import '../models/system_snapshot.dart';
 import '../services/storage_service.dart';
 
 class HostProvider extends ChangeNotifier {
@@ -35,6 +36,34 @@ class HostProvider extends ChangeNotifier {
   }
 
   List<Host> get allHosts => List.unmodifiable(_hosts);
+
+  // Reuse only the capacity fields from a monitor the user already opened.
+  // Never serialize readings, process details or mount paths with a host.
+  final _capacities = <String, ({int cores, int memory, int? rootBytes})>{};
+
+  ({int cores, int memory, int? rootBytes})? capacityFor(String id) =>
+      _capacities[id];
+
+  void rememberCapacity(Host host, SystemSnapshot snapshot) {
+    final saved = byId(host.id);
+    if (saved == null || !_sameEndpoint(saved, host)) return;
+    final root = snapshot.disks.where((d) => d.mountPoint == '/').firstOrNull;
+    final capacity = (
+      cores: snapshot.cpuCorePercent.length,
+      memory: snapshot.totalMemBytes,
+      rootBytes: root == null ? null : root.totalKb * 1024,
+    );
+    if (_capacities[host.id] == capacity) return;
+    _capacities[host.id] = capacity;
+    notifyListeners();
+  }
+
+  bool _sameEndpoint(Host a, Host b) =>
+      a.protocol == b.protocol &&
+      a.host == b.host &&
+      a.port == b.port &&
+      a.username == b.username &&
+      listEquals(a.jumpHostIds, b.jumpHostIds);
 
   /// Lookup by id without allocating a list copy — the common "fresh host"
   /// pattern (session snapshots go stale after copyWith).
@@ -171,6 +200,7 @@ class HostProvider extends ChangeNotifier {
     if (password != null && password.isNotEmpty) {
       await _storage.savePassword(host.id, password);
     }
+    if (!_sameEndpoint(_hosts[idx], host)) _capacities.remove(host.id);
     _hosts[idx] = host;
     await _storage.saveHosts(_hosts);
     notifyListeners();
@@ -181,6 +211,7 @@ class HostProvider extends ChangeNotifier {
     await _readyForWrite();
     await _storage.privateKeys.remove(id);
     onHostDeleted?.call(id);
+    _capacities.remove(id);
     _hosts.removeWhere((h) => h.id == id);
     await _storage.saveHosts(_hosts);
     await _storage.deletePassword(id);
@@ -233,6 +264,7 @@ class HostProvider extends ChangeNotifier {
     }
     await _storage.saveHosts(hosts);
     _pinnedGroups = await _storage.loadPinnedGroups();
+    _capacities.clear();
     _hosts = List.of(hosts);
     for (final id in removedIds) {
       await _storage.deletePassword(id);
