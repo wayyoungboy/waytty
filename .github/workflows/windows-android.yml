@@ -34,6 +34,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            crossplatform/app/android/**/*.gradle*
+            crossplatform/app/android/gradle/wrapper/gradle-wrapper.properties
+            crossplatform/packages/**/android/**/*.gradle*
+            crossplatform/app/pubspec.lock
+            .github/workflows/windows-android.yml
 
       - name: Install pinned Flutter
         shell: bash
@@ -87,7 +94,22 @@ jobs:
           fi
 
       - name: Build Android release packages
-        run: ./script/build_android.sh
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/waytty-android-build.log"
+          for delay in 30 90 0; do
+            if ./script/build_android.sh 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Gradle's plugin portal can redirect requests to Maven Central.
+            # Never retry compilation, signing or packaging errors.
+            if (( delay == 0 )) || ! grep -Eq 'Could not (GET|HEAD).*https://(repo\.maven\.apache\.org|plugins\.gradle\.org)/.*status code 429' "$log"; then
+              exit 1
+            fi
+            echo "::warning::Gradle dependency request was rate limited. Retrying in ${delay}s."
+            sleep "$delay"
+          done
 
       - name: Summarize Android signing
         shell: bash
@@ -247,7 +269,7 @@ jobs:
 
           **Windows：** 便携 x64 ZIP（本草稿路径不含安装包）。
           **Android：** 分 ABI APK、universal APK 与 AAB。
-          **macOS：** 可由 macOS 验证流水线工件另行挂到本草稿；公开发布前请继续使用已发布的 v0.0.2 下载链接。
+          **macOS** 的附件由 macOS 验证任务提供。公开发布前请核对标签、签名方式和完整校验文件。
 
           仅在核对校验和（及正式 Android 签名）后，再考虑公开本草稿。
           MD
