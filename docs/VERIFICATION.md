@@ -1,5 +1,14 @@
 # 本机构建与验收记录
 
+## v0.0.4 Flutter 桌面工作区
+
+- 标签 `v0.0.4` 对应 [4570e54](https://github.com/wayyoungboy/waytty/commit/4570e54d601af79ca7a8efe5c8517fb583024f38)，应用版本 `0.0.4+5`。界面预览与操作边界见[对照报告](XTERMINAL_COMPARISON.md)。
+- 本地全量 Flutter 测试 1,959 项通过，使用临时 SSH/SFTP 服务与本机串口库。另有 7 项发布工具测试通过。使用独立构建目录验证 macOS 版本号、双架构、签名和隐私检查，发布附件取自标签 CI。
+- [macOS 标签任务](https://github.com/wayyoungboy/waytty/actions/runs/51801200798) 通过。CI 测试 1,956 项通过，3 项跳过。静态分析、1,543 条中英文文案校验、327 个 Dart 文件的本地化审计均通过。提交历史与源文件检查均无未处理项。
+- [Windows 和 Android 标签任务](https://github.com/wayyoungboy/waytty/actions/runs/51801200792) 生成便携 ZIP、4 个 APK 和 1 个 AAB。主线首次构建遭遇 Maven Central HTTP 429，单独重跑 Android 后通过。后续工作流启用 Gradle 缓存，仅在指定依赖源返回 429 时延迟重试，模拟验证临时限流、持续限流和编译错误三条路径。
+- [三平台附件校验](https://github.com/wayyoungboy/waytty/actions/runs/51806936300) 从两个标签任务取得产物，完成 ZIP 完整性检查、各平台 SHA-256 核对和上传后比对。[公开版本](https://github.com/wayyoungboy/waytty/releases/tag/v0.0.4) 共 15 个附件，校验清单覆盖其余 14 个文件。macOS Universal ZIP 的 SHA-256 为 `0764949962660ec27d3b6fcd68c96f762027afcf06fd38fd1aa2a68643460e7f`。
+- 未使用用户保存的远端连接。Windows、Android 目标设备和真实 USB 串口仍需单独验收。Android 使用调试签名，仅供测试。macOS 使用 ad-hoc 签名，未经 Apple 公证。
+
 ## v0.0.3 分屏、缺陷修复与 Windows/Android 预览包（2026-09-25）
 
 - 合并 #3（known_hosts IPv6 导入、监控磁盘过滤与网卡别名统计、SFTP 下载路径安全与临时文件冲突）、#4（终端递归分屏）和 #2（Windows/Android CI 打包），均为 squash 合并，`main` 保持线性历史。

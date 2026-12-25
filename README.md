@@ -3,7 +3,7 @@
 <p align="center"><strong>Connect to your world. Stay in your flow.</strong></p>
 <p align="center">An open-source terminal workspace for developers and operations.<br>SSH, SFTP, host monitoring and serial debugging, together.</p>
 <p align="center">
-  <a href="https://github.com/wayyoungboy/waytty/releases/tag/v0.0.3"><strong>Download for macOS</strong></a> ·
+  <a href="https://github.com/wayyoungboy/waytty/releases/tag/v0.0.4"><strong>Download for macOS</strong></a> ·
   <a href="https://wayyoungboy.github.io/waytty/?lang=en">Explore the website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/PARITY.md">Feature status</a> ·
@@ -16,17 +16,19 @@
 
 ## Download
 
-The current release is **v0.0.3**: a macOS Universal package (Apple Silicon / Intel), plus the first Windows and Android preview packages.
+**v0.0.4** brings back your SSH panes and focus when you reopen waytty. The desktop workspace puts the file tree on the left, the terminal in the middle, monitoring on the right, and the command bar below.
 
 | Platform | Support | Get the app |
 | --- | --- | --- |
-| **macOS** | 12+, Universal: Apple Silicon / Intel | [Download ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-macos-universal.zip) |
-| **Windows** | x64 portable ZIP (not an installer); **not yet validated on target devices** | [Download ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-windows-x64.zip) |
-| **Android tablets** | **Debug-signed preview**: not for production; cannot upgrade in place to a future release-signed build, which may require uninstalling first (export a connection backup beforehand); **not yet validated on target devices** | [universal APK](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-universal.apk) · [arm64-v8a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-arm64-v8a.apk) · [armeabi-v7a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-armeabi-v7a.apk) · [x86_64](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/waytty-0.0.3-android-x86_64.apk) |
+| **macOS** | 12+, Universal: Apple Silicon / Intel | [Download ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.4/waytty-0.0.4-macos-universal.zip) |
+| **Windows** | x64 portable ZIP (not an installer); **not yet validated on target devices** | [Download ZIP](https://github.com/wayyoungboy/waytty/releases/download/v0.0.4/waytty-0.0.4-windows-x64.zip) |
+| **Android tablets** | **Debug-signed preview**: not for production; cannot upgrade in place to a future release-signed build, which may require uninstalling first (export a connection backup beforehand); **not yet validated on target devices** | [universal APK](https://github.com/wayyoungboy/waytty/releases/download/v0.0.4/waytty-0.0.4-android-universal.apk) · [arm64-v8a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.4/waytty-0.0.4-android-arm64-v8a.apk) · [armeabi-v7a](https://github.com/wayyoungboy/waytty/releases/download/v0.0.4/waytty-0.0.4-android-armeabi-v7a.apk) · [x86_64](https://github.com/wayyoungboy/waytty/releases/download/v0.0.4/waytty-0.0.4-android-x86_64.apk) |
 
-[Release notes](https://github.com/wayyoungboy/waytty/releases/tag/v0.0.3) · [SHA-256 checksums](https://github.com/wayyoungboy/waytty/releases/download/v0.0.3/SHA256SUMS.txt) · [Upgrading and migration](docs/UPGRADING.md)
+[Release notes](https://github.com/wayyoungboy/waytty/releases/tag/v0.0.4) · [SHA-256 checksums](https://github.com/wayyoungboy/waytty/releases/download/v0.0.4/SHA256SUMS.txt) · [Upgrading and migration](docs/UPGRADING.md)
 
 > The macOS build is ad-hoc signed, without Developer ID signing or Apple notarization. If macOS blocks the first launch, verify the source and checksum, then follow its **System Settings → Privacy & Security** prompt. There is no need to disable system security. Keep a copy of your connections and files before upgrading.
+
+SSH tab and directory recovery are enabled by default and can be turned off in Settings. Directory recovery uses shell integration and stores paths locally. Reopening local shells is opt-in. Back up any standalone Markdown notes before upgrading. The notes panel has been removed. Host notes are preserved.
 
 ## Quick start
 
@@ -50,9 +52,13 @@ No account is needed for the local workspace. Choose English in Settings; your p
 <details>
 <summary><strong>View actual application screens</strong></summary>
 
-**Connections** — Groups, favorites and search in an empty demo workspace with no real host information.
+**Connections** · Find a host in one group or across all groups. Select a range with Shift or toggle individual rows with ⌘ / Ctrl.
 
-![waytty English connection manager](docs/screenshots/connections-en.png)
+![waytty desktop connection manager with sample hosts](docs/screenshots/connections-en.png)
+
+**SSH workspace** · Save directory bookmarks, follow the current shell directory and arrange monitor cards. The screens use simulated hosts and readings.
+
+![Desktop SSH workspace in Chinese](docs/screenshots/ssh-workspace/desktop-zh.png)
 
 **Serial debugging** — Configure the port and parameters before connecting. Physical hardware validation is ongoing.
 
@@ -78,7 +84,7 @@ See [feature status](docs/PARITY.md) for implementation and validation details. 
 | Mode | Availability |
 | --- | --- |
 | **Local & offline** | No registration. Manage local data and connect to remote hosts as needed. |
-| **Email-account cloud backup** | Development preview, **not in the v0.0.3 download**. Client and standalone server code are implemented; production service configuration and email delivery testing remain pending. |
+| **Email-account cloud backup** | Development preview, **not in the v0.0.4 download**. Client and standalone server code are implemented; production service configuration and email delivery testing remain pending. |
 | **Self-hosted account service** | Standalone API with SQLite by default and optional MySQL. Email verification and SMTP run on your server; clients only need its HTTPS URL. |
 
 The email-account flow uses an **email address and a 9–16 character login password**, followed by a **6-digit email verification code** at registration. Connection settings and connection passwords are encrypted on the client before an explicit cloud save. A separate vault password is required to restore them. Private key files, AI keys and device settings are not included in account backups.
