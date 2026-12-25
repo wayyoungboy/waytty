@@ -69,6 +69,12 @@ Release 附带 `waytty-0.0.2-serial-sources.zip`，包含 Dart libserialport 0.3
 从 v0.0.1 升级请在 GitHub 发布页手动下载 v0.0.2。v0.0.2 在“设置 → 更新”提供手动检查；检查只在用户操作时访问 GitHub。ZIP 下载和打开不代表替换安装已完成，请退出正在使用的 waytty 后将解压出的应用移入“应用程序”。不会关闭现有 SSH 会话或自动替换正在运行的应用。
 
 
+### 补齐和校验发布草稿
+
+两个标签构建成功且 Windows 和 Android 附件已进入草稿后，在 Actions 里从 `main` 手动运行 `Verify and complete release draft`。填写标签、macOS 标签任务 ID 和 Windows / Android 标签任务 ID。只接受同一标签、同一提交的成功推送任务。
+
+工作流核对三份构建产物、平台清单和草稿附件的摘要，补齐 macOS 包和源码，更新总清单，再次比对所有附件。它仅更新草稿。核对调试签名提示和发布说明后单独公开版本。
+
 ## Windows / Android CI 打包
 
 `.github/workflows/windows-android.yml` 在拉取请求、`main` 推送、`workflow_dispatch` 以及 `v*` 标签上构建：
