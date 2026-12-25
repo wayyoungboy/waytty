@@ -32,10 +32,7 @@ class TerminalSplitActions {
     );
   }
 
-  static Future<bool> splitFocused(
-    BuildContext context,
-    SplitAxis axis,
-  ) async {
+  static Future<bool> splitFocused(BuildContext context, SplitAxis axis) async {
     final layout = context.read<TerminalLayoutProvider>();
     final sessions = context.read<SessionProvider>();
     final active = sessions.activeSession;
@@ -50,7 +47,12 @@ class TerminalSplitActions {
     if (focused == null) return false;
     final newId = await sessions.openSiblingSession(focused.sessionId);
     if (!context.mounted || newId == null) return false;
-    // Cap may have been hit inside openSiblingSession too.
+    if (!sessions.sessions.any((s) => s.id == focused.sessionId) ||
+        !sessions.sessions.any((s) => s.id == newId)) {
+      return false;
+    }
+    // The new tab may already have received focus during the asynchronous open.
+    layout.activateSession(focused.sessionId);
     layout.splitFocused(axis: axis, newSessionId: newId);
     sessions.setActive(newId);
     layout.activateSession(newId);

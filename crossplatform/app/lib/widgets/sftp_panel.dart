@@ -1,5 +1,7 @@
 import 'package:waytty_l10n/waytty_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../providers/host_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../models/host.dart';
@@ -60,7 +62,75 @@ class _SftpPanelState extends State<SftpPanel> {
   int _loadGeneration = 0;
   bool _followTerminal = false;
   bool _treeMode = true;
-  final _bookmarks = <String>{};
+  String? _orderBy;
+  bool _descending = false;
+
+  Future<void> _home() async {
+    final current = _loadGeneration;
+    try {
+      final home = await context.read<SftpTransferService>().homeDirectory(
+        widget.host!,
+      );
+      if (mounted && current == _loadGeneration && home.startsWith('/')) {
+        await _loadDirectory(home);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: LText('Home directory unavailable')),
+        );
+      }
+    }
+  }
+
+  Future<void> _saveBookmarks(HostProvider hosts, List<String> paths) async {
+    try {
+      await hosts.updateBookmarks(widget.host!, paths);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: LText('Could not save bookmarks')),
+        );
+      }
+    }
+  }
+
+  Future<void> _editBookmark(HostProvider hosts, String path) async {
+    var text = path;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const LText('Edit bookmark'),
+        content: TextFormField(
+          initialValue: path,
+          autofocus: true,
+          onChanged: (value) => text = value,
+          onFieldSubmitted: (value) {
+            if (value.startsWith('/')) Navigator.pop(context, value);
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const LText('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (text.startsWith('/')) Navigator.pop(context, text);
+            },
+            child: const LText('Save'),
+          ),
+        ],
+      ),
+    );
+    if (result != null && mounted) {
+      final current = hosts.bookmarksFor(widget.host!);
+      await _saveBookmarks(hosts, [
+        for (final p in current) p == path ? result : p,
+      ]);
+    }
+  }
+
   String? _lastTerminalPath;
 
   @override
@@ -406,7 +476,9 @@ class _SftpPanelState extends State<SftpPanel> {
 
   Widget _workspaceTools(SftpPanelProvider prov) {
     final path = prov.currentPath;
-    final saved = _bookmarks.contains(path);
+    final hosts = context.watch<HostProvider?>();
+    final bookmarks = hosts?.bookmarksFor(widget.host!) ?? const <String>[];
+    final saved = bookmarks.contains(path);
     final elevated = widget.host!.sftpMode != SftpMode.normal;
     return Container(
       height: 40,
@@ -414,8 +486,8 @@ class _SftpPanelState extends State<SftpPanel> {
       decoration: const BoxDecoration(border: Border(bottom: workspaceDivider)),
       child: LayoutBuilder(
         builder: (context, box) {
-          final extent = (box.maxWidth / (elevated ? 11 : 10)).clamp(
-            21.0,
+          final extent = (box.maxWidth / (elevated ? 13 : 12)).clamp(
+            17.0,
             32.0,
           );
           Widget tool(
@@ -434,17 +506,21 @@ class _SftpPanelState extends State<SftpPanel> {
           return Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              tool(Icons.account_tree_outlined, 'Tree view', () {
+                prov.clearSelection();
+                setState(() => _treeMode = true);
+              }, active: _treeMode),
+              tool(Icons.format_list_bulleted, 'List view', () {
+                prov.clearSelection();
+                setState(() => _treeMode = false);
+              }, active: !_treeMode),
+              tool(Icons.home_outlined, 'Home directory', _home),
               tool(
-                Icons.account_tree_outlined,
-                'Tree view',
-                () => setState(() => _treeMode = true),
-                active: _treeMode,
-              ),
-              tool(
-                Icons.format_list_bulleted,
-                'List view',
-                () => setState(() => _treeMode = false),
-                active: !_treeMode,
+                prov.showHidden
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                prov.showHidden ? 'Hide hidden files' : 'Show hidden files',
+                prov.toggleHidden,
               ),
               tool(
                 Icons.my_location,
@@ -473,16 +549,18 @@ class _SftpPanelState extends State<SftpPanel> {
                 active: prov.filterVisible,
               ),
               PopupMenuButton<String>(
-                tooltip: tr(context, 'Session bookmarks'),
-                onSelected: (target) {
+                tooltip: tr(context, 'Host bookmarks'),
+                enabled: hosts != null,
+                onSelected: (target) async {
+                  if (hosts == null) return;
                   if (target.isEmpty) {
-                    setState(() {
-                      if (saved) {
-                        _bookmarks.remove(path);
-                      } else {
-                        _bookmarks.add(path);
-                      }
-                    });
+                    final current = hosts.bookmarksFor(widget.host!);
+                    await _saveBookmarks(
+                      hosts,
+                      saved
+                          ? current.where((p) => p != path).toList()
+                          : [...current, path],
+                    );
                   } else {
                     _loadDirectory(target);
                   }
@@ -494,11 +572,45 @@ class _SftpPanelState extends State<SftpPanel> {
                       saved ? 'Remove bookmark' : 'Bookmark directory',
                     ),
                   ),
-                  if (_bookmarks.isNotEmpty) const PopupMenuDivider(),
-                  for (final item in _bookmarks)
+                  if (bookmarks.isNotEmpty) const PopupMenuDivider(),
+                  for (final item in bookmarks)
                     PopupMenuItem(
                       value: item,
-                      child: Text(item, overflow: TextOverflow.ellipsis),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Tooltip(
+                              message: item,
+                              child: Text(
+                                item,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          WorkspaceButton(Icons.copy_outlined, 'Copy path', () {
+                            Navigator.pop(context);
+                            Clipboard.setData(ClipboardData(text: item));
+                          }),
+                          WorkspaceButton(
+                            Icons.edit_outlined,
+                            'Edit bookmark',
+                            () {
+                              Navigator.pop(context);
+                              _editBookmark(hosts!, item);
+                            },
+                          ),
+                          WorkspaceButton(Icons.close, 'Remove bookmark', () {
+                            Navigator.pop(context);
+                            _saveBookmarks(
+                              hosts!,
+                              hosts
+                                  .bookmarksFor(widget.host!)
+                                  .where((p) => p != item)
+                                  .toList(),
+                            );
+                          }),
+                        ],
+                      ),
                     ),
                 ],
                 child: SizedBox.square(
@@ -920,6 +1032,7 @@ class _SftpPanelState extends State<SftpPanel> {
         entries: prov.entries,
         cache: widget.treeCache!,
         filter: prov.filterQuery,
+        showHidden: prov.showHidden,
         pathOf: (e) => e.path,
         nameOf: (e) => e.name,
         isDirectory: (e) => e.isDirectory,
@@ -936,6 +1049,18 @@ class _SftpPanelState extends State<SftpPanel> {
       );
     }
     final entries = prov.filteredEntries;
+    if (_orderBy != null) {
+      entries.sort((a, b) {
+        if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
+        final value = switch (_orderBy) {
+          'Size' => a.size.compareTo(b.size),
+          'Modified' => a.modifiedAt.compareTo(b.modifiedAt),
+          _ => a.sortKey.compareTo(b.sortKey),
+        };
+        return (_descending ? -1 : 1) *
+            (value == 0 ? a.name.compareTo(b.name) : value);
+      });
+    }
     if (entries.isEmpty) {
       // Distinguish a genuinely empty directory from a filter with no hits
       // (mirrors LocalFilePanel).
@@ -963,12 +1088,42 @@ class _SftpPanelState extends State<SftpPanel> {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
               ),
-              LText(
-                prov.selectedEntries.isEmpty
-                    ? LMessage("{0} items", [entries.length])
-                    : LMessage("{0} selected", [prov.selectedEntries.length]),
-                style: const TextStyle(color: Color(0xFF555555), fontSize: 11),
-              ),
+              if (widget.treeCache != null) ...[
+                for (final key in ['Name', 'Size', 'Modified'])
+                  Expanded(
+                    child: InkWell(
+                      key: ValueKey('sftp-sort-$key'),
+                      onTap: () => setState(() {
+                        if (_orderBy == key && _descending) {
+                          _orderBy = null;
+                          _descending = false;
+                        } else {
+                          _descending = _orderBy == key;
+                          _orderBy = key;
+                        }
+                      }),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${tr(context, key)}${_orderBy == key ? (_descending ? " ↓" : " ↑") : ""}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ] else
+                LText(
+                  prov.selectedEntries.isEmpty
+                      ? LMessage("{0} items", [entries.length])
+                      : LMessage("{0} selected", [prov.selectedEntries.length]),
+                  style: const TextStyle(
+                    color: Color(0xFF555555),
+                    fontSize: 11,
+                  ),
+                ),
             ],
           ),
         ),
@@ -1048,7 +1203,12 @@ class _SftpPanelState extends State<SftpPanel> {
               ),
             ),
             child: InkWell(
-              onTap: () => _onEntryTap(entry),
+              onTap: widget.treeCache == null
+                  ? () => _onEntryTap(entry)
+                  : () => prov.toggleSelection(entry),
+              onDoubleTap: widget.treeCache == null
+                  ? null
+                  : () => _onEntryTap(entry),
               child: Container(
                 color: isSelected
                     ? const Color(0xFF22C55E).withValues(alpha: 0.1)
@@ -1087,10 +1247,28 @@ class _SftpPanelState extends State<SftpPanel> {
                     Text(
                       entry.formattedSize,
                       style: const TextStyle(
-                        color: Color(0xFF555555),
+                        color: Color(0xFF999999),
                         fontSize: 11,
                       ),
                     ),
+                    if (widget.treeCache != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Tooltip(
+                          message: entry.modifiedAt.toLocal().toString(),
+                          child: Text(
+                            entry.modifiedAt
+                                .toLocal()
+                                .toString()
+                                .split(' ')
+                                .first,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Color(0xffaaaaaa),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

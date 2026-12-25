@@ -4730,5 +4730,83 @@
   ],
   "Disk": [
     "manual"
+  ],
+  "Restore tabs and split panes on launch": [
+    "manual"
+  ],
+  "Reopen SSH tabs with their layout and focus. Authentication is unchanged.": [
+    "manual"
+  ],
+  "Also reopen local shells": [
+    "manual"
+  ],
+  "Starts new shells using saved profiles. Commands are not replayed.": [
+    "manual"
+  ],
+  "Resume SSH working directories": [
+    "manual"
+  ],
+  "Remember paths on this device for reconnect and workspace restore. Requires shell integration.": [
+    "manual"
+  ],
+  "Skipped {0} missing or changed connections or shells": [
+    "manual"
+  ],
+  "Home directory unavailable": [
+    "manual"
+  ],
+  "Could not save bookmarks": [
+    "manual"
+  ],
+  "Edit bookmark": [
+    "manual"
+  ],
+  "Home directory": [
+    "manual"
+  ],
+  "Hide hidden files": [
+    "manual"
+  ],
+  "Show hidden files": [
+    "manual"
+  ],
+  "Host bookmarks": [
+    "manual"
+  ],
+  "Modified": [
+    "manual"
+  ],
+  "Monitor cards": [
+    "manual"
+  ],
+  "Could not save monitor preferences": [
+    "manual"
+  ],
+  "Filter sampled processes": [
+    "manual"
+  ],
+  "No matching processes": [
+    "manual"
+  ],
+  "Import waytty connection metadata. Credentials and commands are excluded. Custom routes are skipped.": [
+    "manual"
+  ],
+  "Import from waytty JSON": [
+    "manual"
+  ],
+  "Invalid JSON connection list": [
+    "manual"
+  ],
+  "Duplicate connection at entry {0}": [
+    "manual"
+  ],
+  "Could not save imported connections": [
+    "manual"
+  ],
+  "waytty JSON": [
+    "manual"
+  ],
+  "Entry {0} has an invalid connection, unsupported protocol or custom route": [
+    "manual"
   ]
 }

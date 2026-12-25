@@ -10,6 +10,13 @@ class SftpPanelProvider extends ChangeNotifier {
   final Set<SftpEntry> _selected = {};
   String _filterQuery = '';
   bool _filterVisible = false;
+  bool _showHidden=true;
+  bool get showHidden=>_showHidden;
+  void toggleHidden(){
+    _showHidden=!_showHidden;
+    _selected.clear();
+    notifyListeners();
+  }
   // Back/forward history (mirrors LocalFilePanelProvider). Starts empty:
   // the first setPath (the panel's initial load) seeds it, so goBack never
   // leads to a path the user never visited.
@@ -30,9 +37,8 @@ class SftpPanelProvider extends ChangeNotifier {
 
   /// Entries matching the filter query (all entries when the query is empty).
   List<SftpEntry> get filteredEntries {
-    if (_filterQuery.isEmpty) return List.unmodifiable(_entries);
     final q = _filterQuery.toLowerCase();
-    return _entries.where((e) => e.name.toLowerCase().contains(q)).toList();
+    return _entries.where((e) => (_showHidden||!e.name.startsWith('.')) && e.name.toLowerCase().contains(q)).toList();
   }
 
   void setFilterQuery(String query) {
@@ -86,6 +92,7 @@ class SftpPanelProvider extends ChangeNotifier {
 
   void setEntries(List<SftpEntry> entries) {
     entriesRevision++;
+    _selected.clear();
     _entries = List.of(entries)..sort((a, b) => a.sortKey.compareTo(b.sortKey));
     notifyListeners();
   }

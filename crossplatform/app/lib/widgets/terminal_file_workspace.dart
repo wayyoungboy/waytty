@@ -165,7 +165,7 @@ class _TerminalFileWorkspaceState extends State<TerminalFileWorkspace> {
 
   Widget _buildPanel(AppSession session, _Files files, String? cwd) {
     if (session is SshSession) {
-      final workingDir = session.host.workingDir;
+      final workingDir = session.resumeDirectory ?? session.host.workingDir;
       final initialPath = cwd?.startsWith('/') == true
           ? cwd!
           : workingDir?.startsWith('/') == true

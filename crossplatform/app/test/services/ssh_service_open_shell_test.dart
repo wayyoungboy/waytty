@@ -487,6 +487,36 @@ void main() {
       await shellDone;
     });
 
+    test('resumed shell keeps the per-pane directory separate from its host', () async {
+      final svc = SshService(StorageService(),
+          shellIntegration: ShellIntegrationProvider());
+      final host = Host(
+          label: 'f',
+          host: 'e.com',
+          username: 'u',
+          workingDir: '/srv/app');
+      final session = SshSession(host: host)..lastDirectory = '/srv/other dir';
+      session.terminal.resize(80, 24);
+      final shell = _FakeShell();
+      svc.debugSetClient(host.id, _FakeClient(shell));
+
+      final shellDone = svc.openShell(session);
+      await pumpEventQueue();
+      shell.emitStdout('\x1b[?2004h\$ ');
+      await settle();
+      shell.emitStdout('__YS_RDY__');
+      await pumpEventQueue();
+
+      expect(shell.writtenText, contains('__yourssh_si'));
+      expect(shell.writtenText, contains("cd -- '/srv/other dir'"));
+      expect(host.workingDir, '/srv/app');
+
+      shell.emitStdout('__YS_DONE__\n');
+      await pumpEventQueue();
+      await shell.close();
+      await shellDone;
+    });
+
     test('no ShellIntegrationProvider wired → template host stays silent',
         () async {
       final svc = SshService(StorageService()); // no provider

@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:yourssh/util/connection_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yourssh/models/host.dart';
 import 'package:yourssh/widgets/import_panel.dart';
@@ -91,6 +93,29 @@ Host staging
     test('returns empty list for empty input', () {
       expect(parseJsonHosts(''), isEmpty);
     });
+  });
+
+  test('portable JSON excludes executable settings, rejects routes and isolates invalid rows',(){
+    final host=Host(host:'test.example',label:'A',username:'admin',group:'Group',tags:['tag'],
+      envVars:{'a':'b'},startupSnippet:'demo',keyId:'id');
+    final data=connectionMetadata(host);
+    expect(data.keys, isNot(contains('envVars')));
+    expect(data.keys, isNot(contains('startupSnippet')));
+    final result=const ConnectionListParser().parse(jsonEncode({'hosts':[
+      host.toJson(), {...data,'port':65536},{...data,'requiresRoute':true},
+      {...data,'protocol':'vnc'}, {...data,'protocol':'telnet','port':23}
+    ]}));
+    expect(result.warnings,hasLength(3));
+    expect(result.hosts,hasLength(2));
+    final first=result.hosts.first;
+    expect(first.envVars,isEmpty);
+    expect(first.keyId,isNull);
+    expect(first.startupSnippet,isNull);
+    expect(first.tags,['tag']);
+    expect(connectionIdentity(first),connectionIdentity(host.copyWith(host:'TEST.EXAMPLE')));
+    expect(connectionIdentity(first),isNot(connectionIdentity(host.copyWith(username:'Admin'))));
+    expect(connectionIdentity(first),isNot(connectionIdentity(host.copyWith(port:2200))));
+    expect(connectionIdentity(first),isNot(connectionIdentity(result.hosts.last.copyWith(port:22))));
   });
 
   group('detectAndParse', () {

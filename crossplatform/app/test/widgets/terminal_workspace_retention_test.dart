@@ -446,6 +446,39 @@ void main() {
       expect(find.text('node'), findsOneWidget);
       expect(find.byKey(const ValueKey('command-bar')), findsOneWidget);
       await capture(tester, 'ssh-workspace-zh');
+      final hidden = find.byKey(const ValueKey('file-tree:/home/demo/.cache'));
+      expect(hidden, findsOneWidget);
+      await tester.tap(find.byTooltip('隐藏点文件'));
+      await tester.pump();
+      expect(hidden, findsNothing);
+      await tester.tap(find.byTooltip('显示点文件'));
+      await tester.pump();
+      expect(hidden, findsOneWidget);
+      final processField = find.descendant(
+        of: find.byType(ServerMonitorSheet),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(processField, 'ngINx');
+      await tester.pump();
+      expect(find.text('node'), findsNothing);
+      expect(find.text('nginx'), findsOneWidget);
+      await tester.enterText(processField, '');
+      await tester.pump();
+      await tester.tap(find.byTooltip('监控卡片'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.widgetWithText(CheckboxListTile, '进程'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '应用'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('node'), findsNothing);
+      expect(
+        (await SharedPreferences.getInstance()).getStringList(
+          'waytty.monitor.sections.v1',
+        ),
+        isNot(contains('processes')),
+      );
       await tester.drag(
         find.byKey(const ValueKey('monitor-workspace-divider')),
         const Offset(-70, 0),
@@ -464,7 +497,7 @@ void main() {
       await tester.tap(find.byTooltip('重置文件栏宽度'));
       await tester.pump();
       expect(layout.filesWidth, 324);
-      await tester.tap(find.byTooltip('会话书签'));
+      await tester.tap(find.byTooltip('主机书签'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();

@@ -44,6 +44,7 @@ import '../providers/plugin_provider.dart';
 import '../services/ssh_service.dart';
 import 'package:yourssh_plugin_api/yourssh_plugin_api.dart';
 import '../providers/settings_provider.dart';
+import '../providers/shell_integration_provider.dart';
 import '../providers/terminal_layout_provider.dart';
 import '../models/pane_tree.dart';
 import '../util/terminal_split_actions.dart';
@@ -75,6 +76,8 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final _workspaceSvc = WorkspaceService();
   Timer? _workspaceSaveDebounce;
+  bool _restoring = true;
+  ShellIntegrationProvider? _shellState;
   NavSection _nav = NavSection.hosts;
   String? _activePluginId;
   String? _activeScriptPanel;
@@ -258,6 +261,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       _knownHostsProvider = knownHostsProvider;
       knownHostsProvider.addListener(_onKnownHostsChanged);
     }
+    final shell = context.read<ShellIntegrationProvider?>();
+    if (_shellState != shell) {
+      _shellState?.removeListener(_scheduleSave);
+      _shellState = shell;
+      shell?.addListener(_scheduleSave);
+    }
     final layout = context.read<TerminalLayoutProvider>();
     if (_layoutProvider != layout) {
       _layoutProvider?.removeListener(_onLayoutChangedForSave);
@@ -267,6 +276,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _onSettingsChanged() {
+    if (_settingsProvider?.rememberDirectories == false) {
+      for (final session in _sessionProvider?.sshSessions ?? <SshSession>[]) {
+        session.lastDirectory = null;
+      }
+    }
+    _scheduleSave();
     if (_settingsProvider != null) {
       _registerHotkeys(_settingsProvider!.hotkeys);
     }
@@ -331,6 +346,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void _onSessionsChangedForSave() => _scheduleSave();
 
   void _scheduleSave() {
+    if (_restoring) return;
     _workspaceSaveDebounce?.cancel();
     _workspaceSaveDebounce = Timer(
       const Duration(milliseconds: 500),
@@ -338,32 +354,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// Host id a session restores from, or null for ephemeral tabs (local
-  /// shells, watch sessions).
-  static String? _restorableHostId(AppSession s) => switch (s) {
-        SshSession ssh => ssh.isWatch ? null : ssh.host.id,
-        RdpSession rdp => rdp.host.id,
-        VncSession vnc => vnc.host.id,
-        _ => null,
-      };
-
   void _saveWorkspaceNow() {
-    // SSH + RDP tabs — local sessions are ephemeral by design.
+    if (_restoring || !mounted) return;
     final provider = _sessionProvider;
     final layout = _layoutProvider;
-    if (provider == null || layout == null) return;
-    final active = provider.activeSession;
-    final snapshot = WorkspaceSnapshot(
-      hostIds: provider.sessions
-          .where((s) => layout.isTabVisible(s.id))
-          .map(_restorableHostId)
-          .whereType<String>()
-          .toList(),
-      activeHostId: active == null ? null : _restorableHostId(active),
-      layout: SplitLayout.single, // pane trees are ephemeral per session
-      inputBarVisible: layout.inputBarVisible,
-    );
-    _workspaceSvc.save(snapshot);
+    final settings = _settingsProvider;
+    if (provider == null || layout == null || settings == null) return;
+    unawaited(_workspaceSvc.save(WorkspaceSnapshot.capture(
+      sessions: settings.restoreWorkspace ? provider.sessions : const [],
+      activeId: settings.restoreWorkspace ? provider.activeSession?.id : null,
+      layout: layout,
+      rememberPaths: settings.rememberDirectories && settings.shellIntegrationEnabled,
+      includeLocal: settings.restoreLocalShells,
+    )));
   }
 
   @override
@@ -373,6 +376,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _shellState?.removeListener(_scheduleSave);
     _sftpConnectionNotifier.removeListener(_onSftpConnectionChanged);
     _sftpConnectionNotifier.dispose();
     _sessionProvider?.removeListener(_onSessionsChanged);
@@ -427,53 +431,71 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       });
 
   Future<void> _restoreWorkspace() async {
-    final snapshot = await _workspaceSvc.load();
-    if (snapshot == null || !mounted) return;
-
-    final hostProvider = context.read<HostProvider>();
-    final sessionProvider = context.read<SessionProvider>();
-    final layoutProvider = context.read<TerminalLayoutProvider>();
-
-    final allHosts = hostProvider.allHosts;
-    final found = snapshot.hostIds
-        .map((id) => allHosts.where((h) => h.id == id).firstOrNull)
-        .whereType<Host>()
-        .toList();
-
-    final missingCount = snapshot.hostIds.length - found.length;
-    if (missingCount > 0 && mounted) {
-      AppSnack.info(context,
-          LMessage('{0} host(s) from last session no longer exist', [missingCount]));
-    }
-
-    if (found.isEmpty) {
-      await _workspaceSvc.clear();
-      return;
-    }
-
-    // Pane trees are per-tab and ephemeral; restored hosts each open as a
-    // single-pane tab. Keep input-bar preference only.
-    if (snapshot.inputBarVisible != layoutProvider.inputBarVisible) {
-      layoutProvider.toggleInputBar();
-    }
-
-    for (final host in found) {
-      unawaited(sessionProvider.connectAny(host));
-    }
-
-    // Sessions are added synchronously at connect() entry; set active now.
-    // (connectRdp has awaits before adding, so RDP tabs may land later —
-    // the .last fallback in activeSession covers that gracefully.)
-    if (snapshot.activeHostId != null) {
-      final targetSession = sessionProvider.sessions
-          .where((s) => _restorableHostId(s) == snapshot.activeHostId)
-          .firstOrNull;
-      if (targetSession != null) {
-        sessionProvider.setActive(targetSession.id);
+    if (!mounted) return;
+    final hosts = context.read<HostProvider>();
+    final sessions = context.read<SessionProvider>();
+    final layout = context.read<TerminalLayoutProvider>();
+    final settings = context.read<SettingsProvider>();
+    try {
+      final snapshot = await _workspaceSvc.load();
+      await Future.wait([hosts.ready, settings.ready]);
+      if (!mounted || snapshot == null || hosts.loadError != null) return;
+      snapshot.applyPanels(layout);
+      if (!settings.restoreWorkspace || sessions.sessions.isNotEmpty) return;
+      final fresh = <String, String>{};
+      var missing = 0;
+      if (snapshot.legacy) {
+        String? active;
+        for (final id in snapshot.hostIds.take(kMaxTerminalSessions)) {
+          final host = hosts.byId(id);
+          if (host == null || host.protocol != HostProtocol.ssh) {
+            missing++;
+            continue;
+          }
+          final session = sessions.openSshTab(host);
+          if (id == snapshot.activeHostId) active ??= session.id;
+        }
+        if (active != null) sessions.setActive(active);
+      } else {
+        if (settings.restoreLocalShells && snapshot.panes.values.any((p) => p.profileId != null)) {
+          await settings.shellsReady;
+          if (!mounted || sessions.sessions.isNotEmpty) return;
+        }
+        for (final entry in snapshot.panes.entries) {
+          if (!mounted || sessions.sessions.length >= kMaxTerminalSessions) return;
+          final pane = entry.value;
+          final profileId = pane.profileId;
+          if (profileId != null) {
+            if (!settings.restoreLocalShells) continue;
+            final profile = settings.allShellProfiles.where((p) => p.id == profileId).firstOrNull;
+            if (profile == null && profileId != kPlatformDefaultShellId) {
+              missing++;
+              continue;
+            }
+            final opened = await sessions.newLocalSession(profile: profile, platformDefault: profile == null);
+            if (!mounted) return;
+            if (opened != null) fresh[entry.key] = opened.id;
+          } else {
+            final host = hosts.byId(pane.hostId!);
+            if (!pane.matches(host)) {
+              missing++;
+              continue;
+            }
+            final session = sessions.openSshTab(host!, directory:
+                settings.rememberDirectories && settings.shellIntegrationEnabled ? pane.directory : null);
+            fresh[entry.key] = session.id;
+          }
+        }
+        final active = snapshot.restoreGroups(layout, fresh);
+        if (active != null) sessions.setActive(active);
       }
+      if (missing > 0 && mounted) {
+        AppSnack.info(context, LMessage('Skipped {0} missing or changed connections or shells', [missing]));
+      }
+    } finally {
+      _restoring = false;
+      if (mounted && hosts.loadError == null) _scheduleSave();
     }
-
-    await _workspaceSvc.clear();
   }
 
   void _openCommandPalette() {

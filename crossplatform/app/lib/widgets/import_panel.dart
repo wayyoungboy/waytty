@@ -7,6 +7,7 @@ import '../models/host.dart';
 import '../providers/host_provider.dart';
 import '../theme/app_theme.dart';
 import '../util/import_parsers.dart';
+import '../util/connection_list.dart';
 
 // ── Public parser functions (also used by tests) ──────────
 
@@ -14,29 +15,9 @@ List<Host> parseSshConfig(String input) =>
     const SshConfigParser().parse(input).hosts;
 
 List<Host> parseJsonHosts(String input) {
-  if (input.trim().isEmpty) return [];
   try {
-    final decoded = jsonDecode(input);
-    final list = decoded is List ? decoded : [decoded];
-    return list
-        .whereType<Map<String, dynamic>>()
-        .map((e) {
-          final map = Map<String, dynamic>.from(e)..remove('id');
-          return Host.fromJson({
-            ...map,
-            'label': map['label'] ?? '',
-            'host': map['host'] ?? '',
-            'port': map['port'] ?? 22,
-            'username': map['username'] ?? 'root',
-            'authType': map['authType'] ?? 'password',
-            'group': map['group'] ?? '',
-            'tags': map['tags'] ?? [],
-            'createdAt': DateTime.now().toIso8601String(),
-          });
-        })
-        .where((h) => h.host.isNotEmpty && !{HostProtocol.rdp, HostProtocol.vnc}.contains(h.protocol))
-        .toList();
-  } catch (_) {
+    return const ConnectionListParser().parse(input).hosts;
+  } on FormatException {
     return [];
   }
 }
@@ -62,7 +43,7 @@ List<Host> detectAndParse(String input) {
 // ── ImportSource registry ─────────────────────────────────
 
 enum ImportSource {
-  sshConfig, csv, putty, mobaXterm, secureCrt,
+  sshConfig, csv, wayttyJson, putty, mobaXterm, secureCrt,
   ansible, winScp, termius, sshUri,
 }
 
@@ -103,6 +84,15 @@ class ImportSourceDef {
       fileExtensions: ['csv', 'txt'],
       hint: 'Columns: host, label, port, username, auth_type, group, tags.',
       parser: const CsvParser(),
+    ),
+    ImportSourceDef(
+      source: ImportSource.wayttyJson,
+      label: 'waytty JSON',
+      icon: Icons.data_object,
+      iconColor: Colors.amber,
+      fileExtensions: ['json'],
+      hint: 'Import waytty connection metadata. Credentials and commands are excluded. Custom routes are skipped.',
+      parser: const ConnectionListParser(),
     ),
     ImportSourceDef(
       source: ImportSource.putty,
@@ -198,22 +188,32 @@ class _ImportPanelState extends State<ImportPanel> {
     super.dispose();
   }
 
+  bool _importing = false;
+
   bool _isDuplicate(Host h, List<Host> existing) => existing.any(
-        (e) =>
-            e.host.toLowerCase() == h.host.toLowerCase() &&
-            e.username.toLowerCase() == h.username.toLowerCase(),
+        (e) => connectionIdentity(e) == connectionIdentity(h),
       );
 
   void _applyParsed(List<Host> hosts, {List<String> warnings = const []}) {
+    final seen = <ConnectionIdentity>{};
+    final unique = <Host>[];
+    final issues = List.of(warnings);
+    for (final (index, host) in hosts.indexed) {
+      if (seen.add(connectionIdentity(host))) {
+        unique.add(host);
+      } else {
+        issues.add(tr(context, LMessage('Duplicate connection at entry {0}', [index + 1])));
+      }
+    }
     setState(() {
-      _parsed = hosts;
-      _csvWarnings = List.of(warnings);
+      _parsed = unique;
+      _csvWarnings = issues;
       _parseError = hosts.isEmpty && warnings.isEmpty
           ? 'No hosts found or unrecognized format'
           : (hosts.isEmpty && warnings.isNotEmpty ? 'All rows were skipped' : null);
       _included.clear();
       _overwrite.clear();
-      for (var i = 0; i < hosts.length; i++) {
+      for (var i = 0; i < _parsed.length; i++) {
         _included[i] = true;
         _overwrite[i] = false;
       }
@@ -225,7 +225,10 @@ class _ImportPanelState extends State<ImportPanel> {
       final def = ImportSourceDef.all.firstWhere((d) => d.source == _selectedSource);
       try {
         final result = def.parser.parse(input);
-        _applyParsed(result.hosts, warnings: result.warnings);
+        _applyParsed(result.hosts, warnings: _selectedSource == ImportSource.wayttyJson
+            ? [for (final warning in result.warnings)
+                tr(context, LMessage('Entry {0} has an invalid connection, unsupported protocol or custom route', [warning]))]
+            : result.warnings);
       } on FormatException catch (e) {
         setState(() {
           _csvWarnings = [];
@@ -275,10 +278,14 @@ class _ImportPanelState extends State<ImportPanel> {
       allowedExtensions: extensions,
       withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
+    if (!mounted || result == null || result.files.isEmpty) return;
     final bytes = result.files.first.bytes;
     if (bytes == null) return;
-    _parseInput(utf8.decode(bytes));
+    try {
+      _parseInput(utf8.decode(bytes));
+    } on FormatException {
+      _applyParsed([]);
+    }
   }
 
   void _parsePaste() => _parseInput(_pasteCtrl.text);
@@ -293,7 +300,7 @@ class _ImportPanelState extends State<ImportPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final existingHosts = context.read<HostProvider>().allHosts;
+    final existingHosts = context.watch<HostProvider>().allHosts;
     return Container(
       width: 340,
       decoration: const BoxDecoration(
@@ -597,7 +604,7 @@ class _ImportPanelState extends State<ImportPanel> {
   Widget _buildImportButton(BuildContext context, List<Host> existingHosts) {
     final count = _effectiveImportCount(existingHosts);
     return GestureDetector(
-      onTap: count == 0 ? null : () => _doImport(context),
+      onTap: count == 0 || _importing ? null : _doImport,
       child: Container(
         height: 44,
         decoration: BoxDecoration(
@@ -613,20 +620,33 @@ class _ImportPanelState extends State<ImportPanel> {
     );
   }
 
-  Future<void> _doImport(BuildContext context) async {
+  Future<void> _doImport() async {
+    if (_importing) return;
+    setState(() => _importing = true);
+    try {
+      await _saveImport(context);
+    } catch (_) {
+      if (mounted) setState(() => _parseError = 'Could not save imported connections');
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  Future<void> _saveImport(BuildContext context) async {
     final provider = context.read<HostProvider>();
-    final existingHosts = provider.allHosts.toList(); // snapshot once
+    final existingHosts = provider.allHosts.toList();
+    final incoming = [..._parsed];
+    final isJson = _selectedSource == ImportSource.wayttyJson;
+    final included = Map.of(_included);
+    final overwrite = Map.of(_overwrite);
     int imported = 0;
-    for (var i = 0; i < _parsed.length; i++) {
-      if (!(_included[i] ?? true)) continue;
-      final h = _parsed[i];
-      final dup = _isDuplicate(h, existingHosts);
-      if (dup) {
-        if (!(_overwrite[i] ?? false)) continue;
+    for (var i = 0; i < incoming.length; i++) {
+      if (!(included[i] ?? true)) continue;
+      final h = incoming[i];
+      if (_isDuplicate(h, existingHosts)) {
+        if (!(overwrite[i] ?? false)) continue;
         final existing = existingHosts.firstWhere(
-          (e) =>
-              e.host.toLowerCase() == h.host.toLowerCase() &&
-              e.username.toLowerCase() == h.username.toLowerCase(),
+          (e) => connectionIdentity(e) == connectionIdentity(h),
         );
         await provider.updateHost(existing.copyWith(
           label: h.label,
@@ -634,7 +654,9 @@ class _ImportPanelState extends State<ImportPanel> {
           port: h.port,
           username: h.username,
           group: h.group,
-          agentForwarding: h.agentForwarding,
+          tags: isJson || h.tags.isNotEmpty ? h.tags : existing.tags,
+          note: isJson ? h.note : existing.note,
+          favorite: isJson ? h.favorite : existing.favorite,
         ));
       } else {
         await provider.addHost(h);

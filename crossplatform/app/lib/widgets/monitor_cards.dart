@@ -109,12 +109,28 @@ class MonitorCard extends StatelessWidget {
   );
 }
 
+enum MonitorSection {
+  system('System'),
+  cpu('CPU'),
+  memory('Memory'),
+  network('Network'),
+  disk('Disk'),
+  processes('Processes'),
+  ports('PORTS'),
+  firewall('FIREWALL');
+
+  const MonitorSection(this.label);
+  final String label;
+}
+
 class MonitorCards extends StatelessWidget {
   final Host host;
   final SystemSnapshot snapshot;
   final List<SystemSnapshot> history;
   final Map<String, NetworkStatsDelta> rates;
   final bool stale;
+  final List<MonitorSection> sections;
+  final Widget? ports, firewall;
   const MonitorCards({
     super.key,
     required this.host,
@@ -122,6 +138,9 @@ class MonitorCards extends StatelessWidget {
     required this.history,
     required this.rates,
     required this.stale,
+    this.sections = MonitorSection.values,
+    this.ports,
+    this.firewall,
   });
 
   @override
@@ -129,90 +148,64 @@ class MonitorCards extends StatelessWidget {
     final s = snapshot;
     return Column(
       children: [
-        MonitorCard(
-          icon: Icons.desktop_windows_outlined,
-          title: 'System',
-          badge: s.systemName ?? host.detectedOs,
-          child: Column(
-            children: [
-              _pair('Hostname', host.host),
-              if (s.timeZone != null) _pair('Time zone', s.timeZone!),
-              _pair('Uptime', SystemSnapshot.formatUptime(s.uptime)),
-              if (s.loadAverages.isNotEmpty)
-                _pair(
-                  'Load (1/5/15m)',
-                  s.loadAverages.map((n) => n.toStringAsFixed(2)).join(' / '),
+        for (final section in sections)
+          KeyedSubtree(
+            key: ValueKey(section),
+            child: switch (section) {
+              MonitorSection.system => MonitorCard(
+                icon: Icons.desktop_windows_outlined,
+                title: 'System',
+                badge: s.systemName ?? host.detectedOs,
+                child: Column(
+                  children: [
+                    _pair('Hostname', host.host),
+                    if (s.timeZone != null) _pair('Time zone', s.timeZone!),
+                    _pair('Uptime', SystemSnapshot.formatUptime(s.uptime)),
+                    if (s.loadAverages.isNotEmpty)
+                      _pair(
+                        'Load (1/5/15m)',
+                        s.loadAverages
+                            .map((n) => n.toStringAsFixed(2))
+                            .join(' / '),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-        MonitorCard(
-          child: CpuMonitorSection(
-            compact: true,
-            snapshot: s,
-            history: history,
-          ),
-        ),
-        _memory(),
-        if (s.network.isEmpty)
-          const MonitorCard(
-            icon: Icons.swap_vert,
-            title: 'Network',
-            child: LText('Network counters unavailable'),
-          ),
-        for (final network in s.network) _network(network),
-        for (final disk in s.disks) _disk(disk),
-        if (s.processes.isNotEmpty)
-          MonitorCard(
-            icon: Icons.format_list_bulleted,
-            title: 'Processes',
-            child: Column(
-              children: [
-                _processRow(
-                  'CPU %',
-                  'MEM %',
-                  tr(context, 'Command'),
-                  heading: true,
+              ),
+
+              MonitorSection.cpu => MonitorCard(
+                child: CpuMonitorSection(
+                  compact: true,
+                  snapshot: s,
+                  history: history,
                 ),
-                for (final p in s.processes)
-                  _processRow(
-                    p.cpu.toStringAsFixed(1),
-                    p.memory.toStringAsFixed(1),
-                    p.name,
-                  ),
-              ],
-            ),
+              ),
+
+              MonitorSection.memory => _memory(),
+              MonitorSection.network => Column(
+                children: [
+                  if (s.network.isEmpty)
+                    const MonitorCard(
+                      icon: Icons.swap_vert,
+                      title: 'Network',
+                      child: LText('Network counters unavailable'),
+                    ),
+                  for (final network in s.network) _network(network),
+                ],
+              ),
+              MonitorSection.disk => Column(
+                children: [for (final disk in s.disks) _disk(disk)],
+              ),
+              MonitorSection.processes =>
+                s.processes.isEmpty
+                    ? const SizedBox.shrink()
+                    : _ProcessRows(snapshot: s),
+              MonitorSection.ports => ports ?? const SizedBox.shrink(),
+              MonitorSection.firewall => firewall ?? const SizedBox.shrink(),
+            },
           ),
       ],
     );
   }
-
-  Widget _processRow(
-    String cpu,
-    String mem,
-    String command, {
-    bool heading = false,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 54,
-          child: Text(
-            cpu,
-            style: TextStyle(color: heading ? _muted : workspaceGreen),
-          ),
-        ),
-        SizedBox(
-          width: 54,
-          child: Text(mem, style: TextStyle(color: heading ? _muted : _violet)),
-        ),
-        Expanded(
-          child: Text(command, overflow: TextOverflow.ellipsis, maxLines: 1),
-        ),
-      ],
-    ),
-  );
 
   Widget _pair(String name, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
@@ -523,4 +516,102 @@ class _Chart extends CustomPainter {
 
   @override
   bool shouldRepaint(_Chart oldDelegate) => true;
+}
+
+class _ProcessRows extends StatefulWidget {
+  final SystemSnapshot snapshot;
+  const _ProcessRows({required this.snapshot});
+  @override
+  State<_ProcessRows> createState() => _ProcessRowsState();
+}
+
+class _ProcessRowsState extends State<_ProcessRows> {
+  String _query = '';
+  bool _byMemory = false;
+  bool _descending = true;
+
+  Widget _heading(String label, bool memory) {
+    final active = memory == _byMemory;
+    return SizedBox(
+      width: 54,
+      child: InkWell(
+        onTap: () => setState(() {
+          _descending = active ? !_descending : true;
+          _byMemory = memory;
+        }),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Text(
+            active ? '$label${_descending ? "↓" : "↑"}' : label,
+            style: TextStyle(color: active ? workspaceGreen : _muted),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows =
+        widget.snapshot.processes
+            .where((p) => p.name.toLowerCase().contains(_query))
+            .toList()
+          ..sort((a, b) {
+            final result = _byMemory
+                ? a.memory.compareTo(b.memory)
+                : a.cpu.compareTo(b.cpu);
+            if (result == 0) return a.name.compareTo(b.name);
+            return _descending ? -result : result;
+          });
+    return MonitorCard(
+      icon: Icons.format_list_bulleted,
+      title: 'Processes',
+      child: Column(
+        children: [
+          TextField(
+            style: const TextStyle(fontSize: 12),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: tr(context, 'Filter sampled processes'),
+            ),
+            onChanged: (value) =>
+                setState(() => _query = value.trim().toLowerCase()),
+          ),
+          Row(
+            children: [
+              _heading('CPU %', false),
+              _heading('MEM %', true),
+              const Expanded(child: LText('Command')),
+            ],
+          ),
+          if (rows.isEmpty) const LText('No matching processes'),
+          for (final p in rows)
+            _processRow(
+              p.cpu.toStringAsFixed(1),
+              p.memory.toStringAsFixed(1),
+              p.name,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _processRow(String cpu, String mem, String command) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 54,
+          child: Text(cpu, style: TextStyle(color: workspaceGreen)),
+        ),
+        SizedBox(
+          width: 54,
+          child: Text(mem, style: TextStyle(color: _violet)),
+        ),
+        Expanded(
+          child: Text(command, overflow: TextOverflow.ellipsis, maxLines: 1),
+        ),
+      ],
+    ),
+  );
 }

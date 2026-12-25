@@ -181,6 +181,19 @@ void main() {
     username: 'reader',
   );
 
+  testWidgets('Enter only opens a unique nonempty search result', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    await pump(tester, data: [web, db], onConnect: (h) => opened.add(h.id));
+    for (final query in ['', 'missing', '  south ']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+    expect(opened, [db.id]);
+  });
+
   testWidgets('search combines fields and ignores case and whitespace', (
     tester,
   ) async {
@@ -230,15 +243,48 @@ void main() {
       onConnect: (host) => connected.add(host.id),
     );
     await tester.tap(find.text('Web North'));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
+    expect(find.text('Connect selected (1)'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await tester.tap(find.text('Database South'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
+    expect(find.text('Connect selected (2)'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'north');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Connect selected (1)'));
     await tester.pumpAndSettle();
     expect(connected, [web.id]);
     await capture(tester, 'connections-search-en');
+  });
+
+  testWidgets('Shift selects the range while a plain click replaces it', (
+    tester,
+  ) async {
+    final third = Host(label: 'Middle', host: 'example.test', username: 'demo');
+    await pump(tester, data: [web, db, third]);
+    final rows = ['Web North', 'Database South', 'Middle']
+      ..sort(
+        (a, b) => tester
+            .getCenter(find.text(a))
+            .dy
+            .compareTo(tester.getCenter(find.text(b)).dy),
+      );
+    Future<void> select(String row, {bool range = false}) async {
+      if (range) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tap(find.text(row));
+      if (range) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+    }
+
+    await select(rows.first);
+    await select(rows.last, range: true);
+    expect(find.text('Connect selected (3)'), findsOneWidget);
+    await select(rows[1]);
+    expect(find.text('Connect selected (1)'), findsOneWidget);
   });
 
   testWidgets('new workspace offers import in Chinese', (tester) async {

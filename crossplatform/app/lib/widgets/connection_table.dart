@@ -114,9 +114,12 @@ extension _ConnectionTable on _ConnectionCenterState {
                       onChanged: hosts.isEmpty
                           ? null
                           : (_) => _update(() {
-                              final ids = header
-                                  ? hosts.map((x) => x.id)
-                                  : [h.id];
+                              if (h != null) {
+                                _selectRow(h, hosts, checkbox: true);
+                                return;
+                              }
+                              _anchor = null;
+                              final ids = hosts.map((x) => x.id);
                               if (checked) {
                                 _selected.removeAll(ids);
                               } else {
@@ -180,12 +183,13 @@ extension _ConnectionTable on _ConnectionCenterState {
               child: Text(h.label),
             ),
           ),
-          child: InkWell(
-            onDoubleTap: () => _connect(h),
-            onTap: () => _update(() {
-              if (!_selected.add(h.id)) _selected.remove(h.id);
-            }),
-            child: row(h),
+          child: Listener(
+            onPointerDown: (_) => _modifiers[h.id] = _selectionKeys,
+            child: InkWell(
+              onDoubleTap: () => _connect(h),
+              onTap: () => _update(() => _selectRow(h, hosts)),
+              child: row(h),
+            ),
           ),
         );
         return Scrollbar(

@@ -1,5 +1,13 @@
 # 发布与重新构建
 
+## 0.0.4
+
+[v0.0.4 发布页](https://github.com/wayyoungboy/waytty/releases/tag/v0.0.4) 对应 Flutter 应用 `0.0.4+5`。本次变更见[更新记录](../CHANGELOG.md)和[桌面工作区功能对照](XTERMINAL_COMPARISON.md)。
+
+- macOS 12 及以上使用 Universal ZIP，支持 Apple Silicon 和 Intel。应用使用 ad-hoc 签名，未经 Apple 公证。
+- Windows x64 便携 ZIP 和 Android 构建供预览，尚未完成目标设备验收。Android 调试签名包不可用于生产，与其他签名包无法原地升级。请先备份连接数据。
+- 各平台构建记录和统一的 `SHA256SUMS.txt` 随发布附件提供。升级前请阅读[数据迁移说明](UPGRADING.md)。
+
 ## 0.0.3
 
 [v0.0.3 发布页](https://github.com/wayyoungboy/waytty/releases/tag/v0.0.3) 已公开。标签 `v0.0.3` 指向构建提交 `d7e9cd1def78ca2b41b3f663d9b9cde8fa0e5fee`，应用版本 `0.0.3`，构建号 `4`（`crossplatform/app/pubspec.yaml`：`0.0.3+4`）。
@@ -81,4 +89,3 @@ Release 附带 `waytty-0.0.2-serial-sources.zip`，包含 Dart libserialport 0.3
 ```
 
 `v*` 标签会额外跑 `draft-release` 任务，把 Windows + Android 工件挂到**草稿** Release；工作流不会自动公开 Release，也不会在 PR/`main` 上创建发布。目标设备验收、USB 串口实机验收与正式签名发布仍需人工确认。
-

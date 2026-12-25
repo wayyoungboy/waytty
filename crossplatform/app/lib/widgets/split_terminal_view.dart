@@ -49,6 +49,8 @@ class SplitTerminalView extends StatefulWidget {
 
 class _SplitTerminalViewState extends State<SplitTerminalView> {
   bool _maximized = false;
+  // Drafts never leave this workspace or follow a different session.
+  final _drafts=<String,String>{};
 
   void _sendCommand(TerminalSession session, String command) {
     session.terminal.textInput(command);
@@ -97,6 +99,7 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
     final termSessions = sessionProvider.sessions
         .whereType<TerminalSession>()
         .toList();
+    _drafts.removeWhere((id,_)=>!termSessions.any((s)=>s.id==id && _writable(s)));
     final activeRaw = sessionProvider.activeSession;
     final active = activeRaw is TerminalSession
         ? activeRaw
@@ -184,6 +187,8 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
                   child: TerminalInputBar(
                     key: ValueKey(active.id),
                     sessionId: active.id,
+                    draft:_drafts[active.id]??'',
+                    onDraftChanged:(text)=>_drafts[active.id]=text,
                     autofocus: false,
                     broadcast:
                         layout.broadcastEnabled && groupSessions.length > 1,

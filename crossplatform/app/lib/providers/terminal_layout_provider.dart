@@ -139,6 +139,45 @@ class TerminalLayoutProvider extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 
+  /// Bind a restored tree to fresh sessions, without altering other tabs.
+  void restoreGroup(PaneNode root, String? focusedSessionId) {
+    final ids = root.sessionIds;
+    if (ids.toSet().length != ids.length ||
+        ids.any((id) => (groupForSession(id)?.paneCount ?? 0) > 1)) {
+      return;
+    }
+    for (final id in ids) {
+      _groups.remove(id);
+      _sessionToGroup[id] = ids.first;
+    }
+    _groups[ids.first] = TerminalGroup(
+      id: ids.first,
+      root: root,
+      focusedPaneId:
+          root.leafBySessionId(focusedSessionId ?? '')?.id ??
+          root.leaves.first.id,
+    );
+    if (_activeGroupId == null || ids.contains(_activeGroupId)) {
+      _activeGroupId = ids.first;
+    }
+    notifyListeners();
+  }
+
+  void _promoteRemainingTab(TerminalGroup group) {
+    if (group.root.leafBySessionId(group.id) != null) return;
+    final newId = group.root.leaves.first.sessionId;
+    _groups.remove(group.id);
+    _groups[newId] = TerminalGroup(
+      id: newId,
+      root: group.root,
+      focusedPaneId: group.focusedPaneId,
+    );
+    for (final id in group.sessionIds) {
+      _sessionToGroup[id] = newId;
+    }
+    if (_activeGroupId == group.id) _activeGroupId = newId;
+  }
+
   /// Focus the group that owns [sessionId] and the leaf hosting it.
   void activateSession(String sessionId) {
     ensureGroup(sessionId);
@@ -206,6 +245,7 @@ class TerminalLayoutProvider extends ChangeNotifier {
     // Focus a remaining leaf — prefer the first.
     group.focusedPaneId = newRoot.leaves.first.id;
     _legacyLayout = group.paneCount <= 1 ? SplitLayout.single : _legacyLayout;
+    _promoteRemainingTab(group);
     notifyListeners();
     return closedSessionId;
   }
@@ -226,6 +266,7 @@ class TerminalLayoutProvider extends ChangeNotifier {
     if (group.focusedPaneId == paneId) {
       group.focusedPaneId = newRoot.leaves.first.id;
     }
+    _promoteRemainingTab(group);
     notifyListeners();
     return closedSessionId;
   }
@@ -274,9 +315,7 @@ class TerminalLayoutProvider extends ChangeNotifier {
       if (group.focusedPaneId == leaf.id) {
         group.focusedPaneId = newRoot.leaves.first.id;
       }
-      // If we closed the root session id, re-key is intentionally NOT done —
-      // group.id stays as the original tab id so isTabVisible keeps working
-      // for the (now closed) root. Tabs should close the whole group instead.
+      _promoteRemainingTab(group);
     }
     notifyListeners();
   }

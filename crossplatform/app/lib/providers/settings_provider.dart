@@ -18,6 +18,11 @@ const kTermTypes = ['xterm-256color', 'xterm', 'linux', 'vt100'];
 
 class SettingsProvider extends ChangeNotifier {
   bool autoReconnect = true;
+  bool restoreWorkspace = true;
+  bool restoreLocalShells = false;
+  bool rememberDirectories = true;
+  late final Future<void> ready;
+  Future<void> shellsReady = Future.value();
   int reconnectAttempts = 0;
   int keepAliveInterval = 10;
   double fontSize = 13;
@@ -103,11 +108,14 @@ class SettingsProvider extends ChangeNotifier {
   };
 
   SettingsProvider() {
-    _load();
+    ready = _load();
   }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    restoreWorkspace = prefs.getBool('restoreWorkspace') ?? true;
+    restoreLocalShells = prefs.getBool('restoreLocalShells') ?? false;
+    rememberDirectories = prefs.getBool('rememberDirectories') ?? true;
     autoReconnect = prefs.getBool('autoReconnect') ?? true;
     reconnectAttempts = prefs.getInt('reconnectAttempts') ?? 0;
     keepAliveInterval = prefs.getInt('keepAliveInterval') ?? 10;
@@ -207,6 +215,9 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> save({
     bool? autoReconnect,
+    bool? restoreWorkspace,
+    bool? restoreLocalShells,
+    bool? rememberDirectories,
     int? reconnectAttempts,
     int? keepAliveInterval,
     double? fontSize,
@@ -226,6 +237,9 @@ class SettingsProvider extends ChangeNotifier {
     bool? keywordHighlightingEnabled,
     List<AppKeywordHighlightRule>? keywordHighlightRules,
   }) async {
+    if (restoreWorkspace != null) this.restoreWorkspace = restoreWorkspace;
+    if (restoreLocalShells != null) this.restoreLocalShells = restoreLocalShells;
+    if (rememberDirectories != null) this.rememberDirectories = rememberDirectories;
     if (autoReconnect != null) this.autoReconnect = autoReconnect;
     if (reconnectAttempts != null) this.reconnectAttempts = reconnectAttempts;
     if (keepAliveInterval != null) this.keepAliveInterval = keepAliveInterval;
@@ -248,6 +262,9 @@ class SettingsProvider extends ChangeNotifier {
     if (keywordHighlightingEnabled != null) this.keywordHighlightingEnabled = keywordHighlightingEnabled;
     if (keywordHighlightRules != null) this.keywordHighlightRules = keywordHighlightRules;
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('restoreWorkspace', this.restoreWorkspace);
+    await prefs.setBool('restoreLocalShells', this.restoreLocalShells);
+    await prefs.setBool('rememberDirectories', this.rememberDirectories);
     await prefs.setBool('autoReconnect', this.autoReconnect);
     await prefs.setInt('reconnectAttempts', this.reconnectAttempts);
     await prefs.setInt('keepAliveInterval', this.keepAliveInterval);

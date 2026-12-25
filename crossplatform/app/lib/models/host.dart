@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 
 import 'proxy_settings.dart';
@@ -131,6 +133,12 @@ class Host {
 
   /// First hop, for "has a bastion?" consumers and cross-version JSON.
   String? get jumpHostId => jumpHostIds.isEmpty ? null : jumpHostIds.first;
+
+  /// Stable across renaming and regrouping. Different endpoints sharing an
+  /// imported id must never receive the previous host's paths.
+  String get workspaceKey => sha256.convert(utf8.encode(jsonEncode([
+    id,protocol.name,host,port,username,jumpHostIds,proxyType.name,proxyHost,proxyPort,proxyUsername,
+  ]))).toString();
 
   /// Whether connect-time template work exists. Drives the invisible
   /// handshake when shell integration is off — the snippet needs the
@@ -295,6 +303,7 @@ class Host {
     AuthType? authType,
     Object? keyId = const _Unset(),
     String? group,
+    List<String>? tags,
     String? detectedOs,
     bool? favorite,
     DateTime? lastUsedAt,
@@ -333,7 +342,7 @@ class Host {
         authType: authType ?? this.authType,
         keyId: keyId is _Unset ? this.keyId : keyId as String?,
         group: group ?? this.group,
-        tags: tags,
+        tags: tags ?? this.tags,
         createdAt: createdAt,
         detectedOs: detectedOs ?? this.detectedOs,
         favorite: favorite ?? this.favorite,

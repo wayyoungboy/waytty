@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -20,6 +21,7 @@ class _NullClient implements SSHClient {
 class _CapturingSsh extends SshService {
   _CapturingSsh() : super(StorageService());
 
+  Completer<void>? shell;
   bool? capturedUseTmux;
   String? capturedTermType;
 
@@ -30,9 +32,8 @@ class _CapturingSsh extends SshService {
     List<JumpHop> jumpChain = const [],
     Future<bool> Function(String keyType, Uint8List fingerprint)? verifyHostKey,
     Future<bool> Function(Host hop, String keyType, Uint8List fp)?
-        verifyHopHostKey,
-  }) async =>
-      _NullClient();
+    verifyHopHostKey,
+  }) async => _NullClient();
 
   @override
   Future<void> openShell(
@@ -42,19 +43,20 @@ class _CapturingSsh extends SshService {
   }) async {
     capturedUseTmux = useTmux;
     capturedTermType = termType;
+    await shell?.future;
   }
 }
 
 // detectedOs set so _doConnect skips the detectOs probe (would hit the
 // _NullClient and throw).
 Host _host({String? termType, bool? tmuxOverride}) => Host(
-      label: 'h',
-      host: 'h.com',
-      username: 'u',
-      detectedOs: 'ubuntu',
-      termType: termType,
-      tmuxOverride: tmuxOverride,
-    );
+  label: 'h',
+  host: 'h.com',
+  username: 'u',
+  detectedOs: 'ubuntu',
+  termType: termType,
+  tmuxOverride: tmuxOverride,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +74,24 @@ void main() {
     expect(ssh.capturedTermType, 'vt100');
     expect(ssh.capturedUseTmux, isTrue);
     p.dispose();
+  });
+
+  test('split is registered before either shell exits', () async {
+    final ssh = _CapturingSsh()..shell = Completer<void>();
+    final p = SessionProvider(ssh, TabMetadataService());
+    final initial = p.openSshTab(_host(), directory: '/srv/a');
+    try {
+      final id = await p
+          .openSiblingSession(initial.id)
+          .timeout(const Duration(seconds: 1));
+      expect(id, isNotNull);
+      expect(id, isNot(initial.id));
+      expect(p.sshSessions.last.lastDirectory, '/srv/a');
+    } finally {
+      ssh.shell!.complete();
+      await pumpEventQueue();
+      p.dispose();
+    }
   });
 
   test('null overrides follow the globals', () async {

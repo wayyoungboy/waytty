@@ -159,7 +159,19 @@ class SessionProvider extends ChangeNotifier {
   }
 
   Future<void> connect(Host host, {String? initialCommand}) async {
-    final session = SshSession(host: host, initialCommand: initialCommand);
+    await _startSsh(SshSession(host: host, initialCommand: initialCommand));
+  }
+
+  /// Register a tab synchronously. The connection future lives as long as
+  /// the remote shell, so layout operations must not wait for it to finish.
+  SshSession openSshTab(Host host, {String? directory}) {
+    final session = SshSession(host: host)..lastDirectory = directory;
+    unawaited(_startSsh(session));
+    return session;
+  }
+
+  Future<void> _startSsh(SshSession session) async {
+    final host = session.host;
     _sessions.add(session);
     _activeSessionId = session.id;
     _safeNotify();
@@ -675,12 +687,12 @@ class SessionProvider extends ChangeNotifier {
     });
   }
 
-  Future<void> newLocalSession({
+  Future<LocalSession?> newLocalSession({
     ShellProfile? profile,
     bool platformDefault = false,
   }) async {
     final shell = localShell;
-    if (shell == null) return;
+    if (shell == null) return null;
     var chosen = profile;
     var dangling = false;
     if (chosen == null && !platformDefault) {
@@ -697,6 +709,7 @@ class SessionProvider extends ChangeNotifier {
     _sessions.add(session);
     _activeSessionId = session.id;
     _safeNotify();
+    return session;
   }
 
   Future<void> restartLocalSession(String sessionId) async {
@@ -844,14 +857,13 @@ class SessionProvider extends ChangeNotifier {
     switch (source) {
       case SshSession s:
         if (s.isWatch) return null;
-        await connect(s.host);
-        return _activeSessionId;
+        return openSshTab(s.host, directory: s.lastDirectory).id;
       case LocalSession s:
-        await newLocalSession(
+        final opened = await newLocalSession(
           profile: s.profile,
           platformDefault: s.profile == null,
         );
-        return _activeSessionId;
+        return opened?.id;
       case TelnetSession s:
         final created = await connectTelnet(s.host);
         return created.id;

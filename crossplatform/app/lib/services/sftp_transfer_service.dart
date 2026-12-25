@@ -119,6 +119,15 @@ class SftpTransferService {
     );
   }
 
+  Future<String> homeDirectory(Host host) async {
+    final sftp=await _sshService.openSftp(host);
+    try {
+      return await sftp.absolute('.');
+    } finally {
+      sftp.close();
+    }
+  }
+
   Future<List<SftpEntry>> listDirectory(Host host, String path) async {
     final sftp = await _sshService.openSftp(host);
     try {

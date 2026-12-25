@@ -23,6 +23,7 @@ class FileTreeView<T> extends StatefulWidget {
   final bool Function(T) isSelected;
   final Widget Function(T, Widget) wrapEntry;
   final String filter;
+  final bool showHidden;
 
   const FileTreeView({
     super.key,
@@ -39,6 +40,7 @@ class FileTreeView<T> extends StatefulWidget {
     required this.isSelected,
     required this.wrapEntry,
     this.filter = '',
+    this.showHidden = true,
   });
 
   @override
@@ -165,6 +167,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> {
     final query = widget.filter.toLowerCase();
     void append(List<T> entries, int depth) {
       for (final entry in entries) {
+        if(!widget.showHidden && widget.nameOf(entry).startsWith('.'))continue;
         final directory = widget.isDirectory(entry);
         // Keep directories available for navigation; do not recursively scan
         // the server to filter names. Only loaded files are filtered.

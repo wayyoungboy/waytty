@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yourssh/providers/host_provider.dart';
+import 'package:yourssh/models/host.dart';
 import 'package:yourssh/services/storage_service.dart';
 
 void main() {
@@ -18,6 +19,30 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('bookmarks survive reopen and rename but not endpoint replacement',()async{
+    final source=HostProvider(StorageService());
+    addTearDown(source.dispose);
+    await source.ready;
+    final host=Host(label:'demo',host:'example.org',username:'user');
+    await source.addHost(host);
+    await source.updateBookmarks(host,['/tmp','/tmp','relative','/srv']);
+    final other=HostProvider(StorageService());
+    addTearDown(other.dispose);
+    await other.ready;
+    final renamed=host.copyWith(label:'renamed');
+    await other.updateHost(renamed);
+    expect(other.bookmarksFor(renamed),['/tmp','/srv']);
+    await other.updateHost(host.copyWith(port:2200));
+    expect(other.bookmarksFor(renamed),isEmpty);
+    await other.updateBookmarks(renamed,['/old']);
+    expect(other.bookmarksFor(renamed),isEmpty);
+    await other.updateHost(host);
+    final reloaded=HostProvider(StorageService());
+    addTearDown(reloaded.dispose);
+    await reloaded.ready;
+    expect(reloaded.bookmarksFor(host),isEmpty);
   });
 
   group('HostProvider pinnedGroups', () {

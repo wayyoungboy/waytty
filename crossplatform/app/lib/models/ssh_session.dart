@@ -17,6 +17,26 @@ class SshSession implements TerminalSession {
   String? errorMessage;
   DateTime connectedAt;
   final String? initialCommand;
+
+  // Per shell, never mutate the shared host template on a directory change.
+  String? lastDirectory;
+  static String? usableDirectory(String? path) {
+    if (path == null ||
+        !path.startsWith('/') ||
+        path.length > 4096 ||
+        RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(path)) {
+      return null;
+    }
+    return path;
+  }
+
+  String? get resumeDirectory =>
+      host.shellIntegration &&
+          !isWatch &&
+          host.startupSnippet == null &&
+          initialCommand == null
+      ? usableDirectory(lastDirectory)
+      : null;
   final bool isWatch;
   final String? watchedTitle;
   @override
@@ -40,13 +60,18 @@ class SshSession implements TerminalSession {
 
   /// Appends a connection-log line, trimming the oldest entries past the cap.
   void logConnection(ConnectionLogLevel level, String message, {DateTime? at}) {
-    connectionLog.add(ConnectionLogLine(
-      time: at ?? DateTime.now(),
-      level: level,
-      message: message,
-    ));
+    connectionLog.add(
+      ConnectionLogLine(
+        time: at ?? DateTime.now(),
+        level: level,
+        message: message,
+      ),
+    );
     if (connectionLog.length > kMaxConnectionLogLines) {
-      connectionLog.removeRange(0, connectionLog.length - kMaxConnectionLogLines);
+      connectionLog.removeRange(
+        0,
+        connectionLog.length - kMaxConnectionLogLines,
+      );
     }
   }
 
@@ -64,9 +89,9 @@ class SshSession implements TerminalSession {
     this.customLabel,
     this.colorTag,
     this.isPinned = false,
-  })  : id = id ?? const Uuid().v4(),
-        terminal = Terminal(maxLines: 10000),
-        connectedAt = connectedAt ?? DateTime.now();
+  }) : id = id ?? const Uuid().v4(),
+       terminal = Terminal(maxLines: 10000),
+       connectedAt = connectedAt ?? DateTime.now();
 
   factory SshSession.watch({required String watchedTitle}) {
     return SshSession(
@@ -85,7 +110,9 @@ class SshSession implements TerminalSession {
 
   String get title =>
       customLabel ??
-      (isWatch ? '[WATCH] ${watchedTitle ?? host.host}' : '${host.username}@${host.host}');
+      (isWatch
+          ? '[WATCH] ${watchedTitle ?? host.host}'
+          : '${host.username}@${host.host}');
 
   /// Label shown on the session tab: the user's custom rename, falling back to
   /// the host's display label (the watch factory stores '[WATCH] …' there).
@@ -102,9 +129,9 @@ class SshSession implements TerminalSession {
   String get recordingTitle => '${host.username}@${host.host}';
 
   String get statusLabel => switch (status) {
-        SessionStatus.connecting => 'Connecting...',
-        SessionStatus.connected => isWatch ? 'Watching' : 'Connected',
-        SessionStatus.disconnected => 'Disconnected',
-        SessionStatus.error => errorMessage ?? 'Error',
-      };
+    SessionStatus.connecting => 'Connecting...',
+    SessionStatus.connected => isWatch ? 'Watching' : 'Connected',
+    SessionStatus.disconnected => 'Disconnected',
+    SessionStatus.error => errorMessage ?? 'Error',
+  };
 }

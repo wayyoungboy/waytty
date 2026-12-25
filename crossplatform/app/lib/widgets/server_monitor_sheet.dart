@@ -24,6 +24,7 @@ class ServerMonitorSheet extends StatefulWidget {
   @visibleForTesting
   final bool? testIsConnected;
   final bool embedded;
+  final List<MonitorSection> sections;
 
   const ServerMonitorSheet({
     super.key,
@@ -31,6 +32,7 @@ class ServerMonitorSheet extends StatefulWidget {
     this.sessionId,
     this.testIsConnected,
     this.embedded = false,
+    this.sections = MonitorSection.values,
   });
 
   static void show(BuildContext context, Host host) {
@@ -143,6 +145,15 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
         oldWidget.sessionId != widget.sessionId) {
       _syncConnection(false);
       _syncConnection(_isConnected(context, listen: false));
+    } else if (oldWidget.sections.contains(MonitorSection.firewall) !=
+        widget.sections.contains(MonitorSection.firewall)) {
+      _firewallService?.stop();
+      _firewallService = null;
+      _firewall = null;
+      _firewallError = null;
+      if (widget.sections.contains(MonitorSection.firewall)) {
+        _startServices(immediate: false);
+      }
     }
   }
 
@@ -198,6 +209,9 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
         }
       },
     );
+    _statsService!.start();
+    if (immediate || _snapshot == null) _statsService!.poll();
+    if (!widget.sections.contains(MonitorSection.firewall)) return;
     _firewallService ??= FirewallStatusService(
       host: widget.host,
       sshService: ssh,
@@ -213,10 +227,7 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
         if (mounted) setState(() => _firewallError = e.toString());
       },
     );
-    _statsService!.start();
     _firewallService!.start();
-    // Deliver first reading immediately rather than waiting for the first tick.
-    if (immediate || _snapshot == null) _statsService!.poll();
     if (immediate || _firewall == null) _firewallService!.poll();
   }
 
@@ -376,31 +387,34 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
             history: _history,
             rates: _rates,
             stale: _statsError != null,
-          ),
-          MonitorCard(
-            icon: Icons.settings_ethernet,
-            title: 'PORTS',
-            child: _portsSection(snapshot.ports),
-          ),
-          MonitorCard(
-            icon: Icons.shield_outlined,
-            title: 'FIREWALL',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_firewallError != null)
-                  LText(
-                    LMessage('Failed to load firewall: {0}', [_firewallError]),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.redAccent,
+            sections: widget.sections,
+            ports: MonitorCard(
+              icon: Icons.settings_ethernet,
+              title: 'PORTS',
+              child: _portsSection(snapshot.ports),
+            ),
+            firewall: MonitorCard(
+              icon: Icons.shield_outlined,
+              title: 'FIREWALL',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_firewallError != null)
+                    LText(
+                      LMessage('Failed to load firewall: {0}', [
+                        _firewallError,
+                      ]),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.redAccent,
+                      ),
                     ),
-                  ),
-                if (_firewall != null)
-                  _firewallSection(_firewall!)
-                else if (_firewallError == null)
-                  const LinearProgressIndicator(color: workspaceGreen),
-              ],
+                  if (_firewall != null)
+                    _firewallSection(_firewall!)
+                  else if (_firewallError == null)
+                    const LinearProgressIndicator(color: workspaceGreen),
+                ],
+              ),
             ),
           ),
           Center(

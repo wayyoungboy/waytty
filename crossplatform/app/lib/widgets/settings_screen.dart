@@ -67,6 +67,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   _Row(
+                    label: tr(context, 'Restore tabs and split panes on launch'),
+                    subtitle: tr(context, 'Reopen SSH tabs with their layout and focus. Authentication is unchanged.'),
+                    trailing: Switch(value: settings.restoreWorkspace,
+                      onChanged: (v) => settings.save(restoreWorkspace: v)),
+                  ),
+                  if (settings.restoreWorkspace)
+                    _Row(
+                      label: tr(context, 'Also reopen local shells'),
+                      subtitle: tr(context, 'Starts new shells using saved profiles. Commands are not replayed.'),
+                      trailing: Switch(value: settings.restoreLocalShells,
+                        onChanged: (v) => settings.save(restoreLocalShells: v)),
+                    ),
+                  _Row(
+                    label: tr(context, 'Resume SSH working directories'),
+                    subtitle: tr(context, 'Remember paths on this device for reconnect and workspace restore. Requires shell integration.'),
+                    trailing: Switch(value: settings.rememberDirectories,
+                      onChanged: (v) => settings.save(rememberDirectories: v)),
+                  ),
+                  _Row(
                     label: tr(context, "Max reconnect attempts"),
                     trailing: _DropDown<int>(
                       value: settings.reconnectAttempts,

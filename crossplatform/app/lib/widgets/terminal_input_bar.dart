@@ -15,6 +15,8 @@ import 'workspace_chrome.dart';
 class TerminalInputBar extends StatefulWidget {
   static const barHeight = 40.0;
   final String sessionId;
+  final String draft;
+  final ValueChanged<String>? onDraftChanged;
   final void Function(String command) onSubmit;
   final VoidCallback onDismiss;
   final bool autofocus, broadcast;
@@ -31,6 +33,8 @@ class TerminalInputBar extends StatefulWidget {
     required this.sessionId,
     required this.onSubmit,
     required this.onDismiss,
+    this.draft = '',
+    this.onDraftChanged,
     this.autofocus = true,
     this.broadcast = false,
     this.cwd,
@@ -48,10 +52,17 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
   int _selectedIndex = -1;
   Timer? _debounce;
   int _completionSeq = 0;
+  bool _filling = false;
+  String? _beforeHistory;
 
   @override
   void initState() {
     super.initState();
+    _controller.text = widget.draft;
+    _controller.selection = TextSelection.collapsed(
+      offset: widget.draft.length,
+    );
+    context.read<CommandHistoryProvider>().resetCursor(widget.sessionId);
     if (widget.autofocus) _focus.requestFocus();
     _controller.addListener(_onTextChanged);
     _focus.addListener(_onFocusChanged);
@@ -70,7 +81,11 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
 
   void _onTextChanged() {
     final text = _controller.text;
+    widget.onDraftChanged?.call(text);
+    if (_filling) return;
+    _beforeHistory = null;
     final history = context.read<CommandHistoryProvider>();
+    history.resetCursor(widget.sessionId);
     final plan = planPathCompletion(text, widget.cwd);
     if (plan == null || widget.listDir == null) {
       // Invalidate any in-flight path-completion timer so a late result can't
@@ -137,6 +152,7 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
     }
     widget.onSubmit('$command\n');
     _controller.clear();
+    _focus.requestFocus();
     setState(() {
       _suggestions = [];
       _selectedIndex = -1;
@@ -144,7 +160,9 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent || !_controller.value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
     final provider = context.read<CommandHistoryProvider>();
 
     if (event.logicalKey == LogicalKeyboardKey.tab) {
@@ -163,8 +181,9 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
           );
         });
       } else {
+        _beforeHistory ??= _controller.text;
         final cmd = provider.navigateUp(widget.sessionId);
-        if (cmd != null) _controller.text = cmd;
+        if (cmd != null) _fill(cmd);
       }
       return KeyEventResult.handled;
     }
@@ -178,8 +197,11 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
           );
         });
       } else {
-        final cmd = provider.navigateDown(widget.sessionId);
-        _controller.text = cmd ?? '';
+        if (_beforeHistory != null) {
+          final cmd = provider.navigateDown(widget.sessionId);
+          _fill(cmd ?? _beforeHistory!);
+          if (cmd == null) _beforeHistory = null;
+        }
       }
       return KeyEventResult.handled;
     }
@@ -193,6 +215,13 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
     }
 
     if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_suggestions.isNotEmpty) {
+        setState(() {
+          _suggestions = [];
+          _selectedIndex = -1;
+        });
+        return KeyEventResult.handled;
+      }
       provider.resetCursor(widget.sessionId);
       widget.onDismiss();
       return KeyEventResult.handled;
@@ -211,10 +240,12 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
   }
 
   void _fill(String command) {
+    _filling = true;
     _controller.value = TextEditingValue(
       text: command,
       selection: TextSelection.collapsed(offset: command.length),
     );
+    _filling = false;
     _debounce?.cancel();
     _completionSeq++;
     setState(() {

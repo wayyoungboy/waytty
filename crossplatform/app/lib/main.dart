@@ -212,13 +212,16 @@ class _WayttyAppState extends State<WayttyApp> with WindowListener {
     _settingsProvider = SettingsProvider();
     _ssh.isShellIntegrationEnabled =
         () => _settingsProvider.shellIntegrationEnabled;
+    _ssh.rememberDirectories = () => _settingsProvider.rememberDirectories;
     _sessionProvider = SessionProvider(_ssh, TabMetadataService());
     _sessionProvider.localShell = _localShell;
     _sessionProvider.defaultShellResolver =
         _settingsProvider.resolveDefaultShell;
     // Fire-and-forget: the picker shows whatever has loaded; custom profiles
     // and the platform default are available immediately.
-    unawaited(detectShells().then(_settingsProvider.setDetectedShells));
+    _settingsProvider.shellsReady = detectShells()
+        .then(_settingsProvider.setDetectedShells)
+        .catchError((Object _) {});
     _sessionProvider.keyLookup = (id) => _keyProvider.findById(id);
     _sessionProvider.jumpHostLookup = (id) =>
         _hostProvider.allHosts.where((h) => h.id == id).firstOrNull;

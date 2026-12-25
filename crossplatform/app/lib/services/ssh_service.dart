@@ -57,6 +57,7 @@ class SshService {
   /// Global on/off for shell integration, read from SettingsProvider in
   /// main.dart. null => treat as enabled.
   bool Function()? isShellIntegrationEnabled;
+  bool Function()? rememberDirectories;
   final Map<String, SSHClient> _clients = {};
   final Map<String, Future<SSHClient>> _connecting = {};
 
@@ -696,7 +697,8 @@ class SshService {
         (isShellIntegrationEnabled?.call() ?? true);
     final osc52On = session.host.osc52Clipboard;
     if (siOn || osc52On) {
-      session.terminal.onPrivateOSC = (code, args) => dispatchPrivateOsc(
+      session.terminal.onPrivateOSC = (code, args) {
+        dispatchPrivateOsc(
             code,
             args,
             osc52On: osc52On,
@@ -704,6 +706,12 @@ class SshService {
             sessionId: session.id,
             absoluteCursorY: session.terminal.buffer.absoluteCursorY,
           );
+        if (siOn && code == '7') {
+          session.lastDirectory = (rememberDirectories?.call() ?? true)
+              ? SshSession.usableDirectory(shellIntegration!.cwdFor(session.id))
+              : null;
+        }
+      };
     }
 
     // Session-template setup (cd/export, and the snippet's DONE trigger)
@@ -825,7 +833,9 @@ class SshService {
             shell.write(Uint8List.fromList(const Utf8Encoder().convert(
                 shellIntegration!.buildPayloadLine(
               includeInstaller: siOn,
-              workingDir: session.host.workingDir,
+              workingDir: (siOn && !useTmux && (rememberDirectories?.call() ?? true)
+                  ? session.resumeDirectory : null)
+                  ?? session.host.workingDir,
               envVars: session.host.envVars,
             ))));
           }

@@ -34,6 +34,22 @@ void main() {
     );
   }
 
+  testWidgets('history traverses multiple entries then restores the unsent draft', (tester) async {
+    await tester.pumpWidget(wrap(onSubmit: (_) => fail('unexpected send')));
+    await tester.enterText(find.byType(TextField), 'draft message');
+    for (final (key, text) in [
+      (LogicalKeyboardKey.arrowUp, 'git status'),
+      (LogicalKeyboardKey.arrowUp, 'git log'),
+      (LogicalKeyboardKey.arrowDown, 'git status'),
+      (LogicalKeyboardKey.arrowDown, 'draft message'),
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, text);
+      expect(find.byType(SuggestionPopup), findsNothing);
+    }
+  });
+
   testWidgets('suggestions appear after typing a prefix', (tester) async {
     await tester.pumpWidget(wrap(onSubmit: (_) {}));
     await tester.enterText(find.byType(TextField), 'git');

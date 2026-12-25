@@ -19,6 +19,7 @@ import '../services/os_detection.dart';
 import '../services/serial/serial_backend.dart';
 import '../theme/app_theme.dart';
 import '../util/host_sort.dart';
+import '../util/connection_list.dart';
 import 'account_vault_section.dart';
 import 'connection_layout.dart';
 import 'port_forwarding_screen.dart';
@@ -79,6 +80,39 @@ class _ConnectionCenterState extends State<ConnectionCenter> {
   String _filter = '全部', _query = '';
   String? _group, _focusedId;
   final Set<String> _selected = {};
+  String? _anchor;
+
+  // InkWell defers single taps while it waits for a possible double click.
+  // Use the modifiers held at pointer-down even if released before onTap.
+  final _modifiers = <String, ({bool additive, bool range})>{};
+  ({bool additive, bool range}) get _selectionKeys {
+    final keys = HardwareKeyboard.instance;
+    return (
+      additive: keys.isMetaPressed || keys.isControlPressed,
+      range: keys.isShiftPressed,
+    );
+  }
+
+  void _selectRow(Host host, List<Host> rows, {bool checkbox = false}) {
+    final keys = checkbox
+        ? _selectionKeys
+        : _modifiers.remove(host.id) ?? _selectionKeys;
+    final start = rows.indexWhere((e) => e.id == _anchor);
+    final end = rows.indexOf(host);
+    if (keys.range && start >= 0 && end >= 0) {
+      if (!keys.additive) _selected.clear();
+      _selected.addAll(
+        rows
+            .getRange(math.min(start, end), math.max(start, end) + 1)
+            .map((h) => h.id),
+      );
+      return;
+    }
+    _anchor = host.id;
+    if (!checkbox && !keys.additive) _selected.clear();
+    if (!_selected.add(host.id)) _selected.remove(host.id);
+  }
+
   bool _showGroups = true;
   String? _error;
   final _searchController = TextEditingController();
@@ -144,6 +178,7 @@ class _ConnectionCenterState extends State<ConnectionCenter> {
   void _switchPage(ConnectionPage page) {
     _page = page;
     _selected.clear();
+    _anchor = null;
     _resetFields();
   }
 
@@ -155,6 +190,7 @@ class _ConnectionCenterState extends State<ConnectionCenter> {
 
   void _chooseFilter(String filter, [String? group]) {
     _clearTreeFocus();
+    _anchor = null;
     _group = group;
     _filter = filter;
     _sort = null;
@@ -575,6 +611,19 @@ class _ConnectionCenterState extends State<ConnectionCenter> {
                           Expanded(
                             child: TextField(
                               controller: _searchController,
+                              onSubmitted: (value) {
+                                if (value.trim().isEmpty) return;
+                                final matches = _filtered(
+                                  context
+                                      .read<HostProvider>()
+                                      .allHosts
+                                      .where((h) => h.protocol == _protocol)
+                                      .toList(),
+                                );
+                                if (matches.length == 1) {
+                                  _connect(matches.single);
+                                }
+                              },
                               style: const TextStyle(fontSize: 12),
                               onChanged: (q) => setState(() {
                                 _focusedId = null;
@@ -873,7 +922,7 @@ class _ConnectionCenterState extends State<ConnectionCenter> {
       if (location == null) return;
       final data = const JsonEncoder.withIndent(
         '  ',
-      ).convert(hosts.map((h) => h.toJson()).toList());
+      ).convert(hosts.map(connectionMetadata).toList());
       await XFile.fromData(
         utf8.encode(data),
         mimeType: 'application/json',

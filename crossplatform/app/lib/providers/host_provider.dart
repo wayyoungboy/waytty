@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/host.dart';
 import '../models/system_snapshot.dart';
@@ -12,6 +13,29 @@ class HostProvider extends ChangeNotifier {
   String _search = '';
   late final Future<void> ready;
   String? loadError;
+  final _bookmarks=<String,List<String>>{};
+  static String _bookmarkKey(Host h)=>'sftp_bookmarks_${h.workspaceKey}';
+  List<String> bookmarksFor(Host host)=>_bookmarks[_bookmarkKey(host)]??const [];
+
+  Future<void> updateBookmarks(Host host, List<String> paths) async {
+    await _readyForWrite();
+    final prefs=await SharedPreferences.getInstance();
+    final current=byId(host.id);
+    if(current==null || !_sameEndpoint(current,host))return;
+    final key=_bookmarkKey(host);
+    final next=paths.where((p)=>p.startsWith('/')).toSet().toList();
+    final ok=next.isEmpty?await prefs.remove(key):await prefs.setStringList(key,next);
+    if(!ok)throw StateError('Could not save bookmarks');
+    if(byId(host.id)?.workspaceKey!=host.workspaceKey)return;
+    _bookmarks[key]=List.unmodifiable(next);
+    notifyListeners();
+  }
+
+  Future<void> _removeBookmarks(Host host) async {
+    final key=_bookmarkKey(host);
+    _bookmarks.remove(key);
+    await (await SharedPreferences.getInstance()).remove(key);
+  }
 
   /// Optional callback after a persisted local mutation.
   Future<void> Function()? onMutation;
@@ -58,12 +82,7 @@ class HostProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _sameEndpoint(Host a, Host b) =>
-      a.protocol == b.protocol &&
-      a.host == b.host &&
-      a.port == b.port &&
-      a.username == b.username &&
-      listEquals(a.jumpHostIds, b.jumpHostIds);
+  bool _sameEndpoint(Host a, Host b) => a.workspaceKey == b.workspaceKey;
 
   /// Lookup by id without allocating a list copy — the common "fresh host"
   /// pattern (session snapshots go stale after copyWith).
@@ -171,6 +190,14 @@ class HostProvider extends ChangeNotifier {
     try {
       _hosts = await _storage.loadHosts();
       _pinnedGroups = await _storage.loadPinnedGroups();
+      final prefs=await SharedPreferences.getInstance();
+      for(final h in _hosts){
+        final key=_bookmarkKey(h);
+        final values=prefs.get(key);
+        if(values is List){
+          _bookmarks[key]=List.unmodifiable(values.whereType<String>().where((p)=>p.startsWith('/')));
+        }
+      }
     } catch (e) {
       loadError = '无法读取连接数据：$e';
     }
@@ -200,7 +227,10 @@ class HostProvider extends ChangeNotifier {
     if (password != null && password.isNotEmpty) {
       await _storage.savePassword(host.id, password);
     }
-    if (!_sameEndpoint(_hosts[idx], host)) _capacities.remove(host.id);
+    if (!_sameEndpoint(_hosts[idx], host)) {
+      _capacities.remove(host.id);
+      await _removeBookmarks(_hosts[idx]);
+    }
     _hosts[idx] = host;
     await _storage.saveHosts(_hosts);
     notifyListeners();
@@ -210,6 +240,8 @@ class HostProvider extends ChangeNotifier {
   Future<void> deleteHost(String id) async {
     await _readyForWrite();
     await _storage.privateKeys.remove(id);
+    final deleted=byId(id);
+    if(deleted!=null)await _removeBookmarks(deleted);
     onHostDeleted?.call(id);
     _capacities.remove(id);
     _hosts.removeWhere((h) => h.id == id);
@@ -265,6 +297,10 @@ class HostProvider extends ChangeNotifier {
     await _storage.saveHosts(hosts);
     _pinnedGroups = await _storage.loadPinnedGroups();
     _capacities.clear();
+    final remaining=hosts.map((h)=>h.workspaceKey).toSet();
+    for(final previous in _hosts){
+      if(!remaining.contains(previous.workspaceKey))await _removeBookmarks(previous);
+    }
     _hosts = List.of(hosts);
     for (final id in removedIds) {
       await _storage.deletePassword(id);

@@ -251,7 +251,9 @@ class _SessionTabState extends State<SessionTab> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: () {
-          widget.provider.setActive(widget.session.id);
+          final layout = context.read<TerminalLayoutProvider?>();
+          final focused = layout?.groupForSession(widget.session.id)?.focusedLeaf;
+          widget.provider.setActive(focused?.sessionId ?? widget.session.id);
           widget.onTap();
         },
         onDoubleTap: _startRename,
