@@ -36,9 +36,13 @@ class CommandGutter extends StatelessWidget {
   Widget build(BuildContext context) {
     // Rebuild only when THIS session changes: the provider notifies globally,
     // select scopes us to our own session's revision.
-    context.select<ShellIntegrationProvider, int>((p) => p.revisionFor(sessionId));
-    final commands =
-        context.read<ShellIntegrationProvider>().maybeStateFor(sessionId)?.commands;
+    context.select<ShellIntegrationProvider, int>(
+      (p) => p.revisionFor(sessionId),
+    );
+    final commands = context
+        .read<ShellIntegrationProvider>()
+        .maybeStateFor(sessionId)
+        ?.commands;
     if (commands == null || commands.isEmpty) return const SizedBox.shrink();
     // Snapshot to immutable records each build. The provider mutates the same
     // List/ShellCommand instances in place, so the painter must compare against
@@ -51,15 +55,16 @@ class CommandGutter extends StatelessWidget {
       child: AnimatedBuilder(
         animation: scrollController,
         builder: (context, _) {
-          final offset =
-              scrollController.hasClients ? scrollController.offset : 0.0;
+          final offset = scrollController.hasClients
+              ? scrollController.offset
+              : 0.0;
           return GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTapUp: onJumpTo == null
                 ? null
                 : (d) {
-                    final line =
-                        ((d.localPosition.dy + offset) / lineHeight).round();
+                    final line = ((d.localPosition.dy + offset) / lineHeight)
+                        .round();
                     _Dot? best;
                     for (final dot in dots) {
                       if (best == null ||
@@ -105,7 +110,22 @@ class _GutterPainter extends CustomPainter {
         false => _red,
         null => _grey,
       };
-      canvas.drawCircle(Offset(size.width / 2, y), 3, paint);
+      final center = Offset(size.width / 2, y);
+      paint.style = PaintingStyle.stroke;
+      paint.strokeWidth = 1.2;
+      canvas.drawCircle(center, 4, paint);
+      if (dot.ok != null) {
+        final symbol = Path();
+        if (dot.ok!) {
+          symbol.moveTo(center.dx - 2, y);
+          symbol.lineTo(center.dx - .5, y + 1.5);
+          symbol.lineTo(center.dx + 2, y - 1.5);
+        } else {
+          symbol.moveTo(center.dx - 1.5, y);
+          symbol.lineTo(center.dx + 1.5, y);
+        }
+        canvas.drawPath(symbol, paint);
+      }
     }
   }
 

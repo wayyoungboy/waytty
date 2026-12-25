@@ -27,7 +27,15 @@ void main() {
         ChangeNotifierProvider.value(value: layout),
         ChangeNotifierProvider.value(value: plugins),
       ],
-      child: const MaterialApp(home: Scaffold(body: BroadcastToolbar())),
+      child: const MaterialApp(
+        home: Scaffold(
+          body: Row(children: [
+            WorkspaceRail(left: true),
+            Expanded(child: BroadcastToolbar()),
+            WorkspaceRail(left: false),
+          ]),
+        ),
+      ),
     );
   }
 

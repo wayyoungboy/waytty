@@ -30,11 +30,23 @@ class TerminalGroup {
 }
 
 class TerminalLayoutProvider extends ChangeNotifier {
+  TerminalLayoutProvider();
+  TerminalLayoutProvider.desktop()
+    : _inputBarVisible = true,
+      _sidePanel = SidePanel.monitor;
   static const _uuid = Uuid();
 
   bool _broadcastEnabled = false;
   bool _filesVisible = true;
-  double _filesWidth = 300;
+  double _filesWidth = 324;
+  double _monitorWidth = 278;
+  double get monitorWidth => _monitorWidth;
+
+  void resizeMonitor(double width) {
+    _monitorWidth = width.clamp(248, 520);
+    notifyListeners();
+  }
+
   bool _inputBarVisible = false;
   SidePanel _sidePanel = SidePanel.none;
 
@@ -193,8 +205,7 @@ class TerminalLayoutProvider extends ChangeNotifier {
     _sessionToGroup.remove(closedSessionId);
     // Focus a remaining leaf — prefer the first.
     group.focusedPaneId = newRoot.leaves.first.id;
-    _legacyLayout =
-        group.paneCount <= 1 ? SplitLayout.single : _legacyLayout;
+    _legacyLayout = group.paneCount <= 1 ? SplitLayout.single : _legacyLayout;
     notifyListeners();
     return closedSessionId;
   }
@@ -339,9 +350,9 @@ class TerminalLayoutProvider extends ChangeNotifier {
         );
       case SplitLayout.quad:
         PaneNode leaf(int i) => PaneLeaf(
-              id: _uuid.v4(),
-              sessionId: ids[i.clamp(0, ids.length - 1)],
-            );
+          id: _uuid.v4(),
+          sessionId: ids[i.clamp(0, ids.length - 1)],
+        );
         tree = PaneBranch(
           id: _uuid.v4(),
           axis: SplitAxis.vertical,

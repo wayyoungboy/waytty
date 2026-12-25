@@ -26,6 +26,8 @@ import 'terminal_snippets_panel.dart';
 import 'terminal_monitor_panel.dart';
 import 'terminal_file_workspace.dart';
 import 'workspace_side_panel.dart';
+import 'workspace_chrome.dart';
+import 'record_button.dart';
 import 'keep_alive_offstage.dart';
 
 class SplitTerminalView extends StatefulWidget {
@@ -34,13 +36,19 @@ class SplitTerminalView extends StatefulWidget {
   static const _focusBorder = Color(0xFF22C55E);
 
   final VoidCallback? onNavigateToSettings;
-  const SplitTerminalView({super.key, this.onNavigateToSettings});
+  final List<Widget> toolbarActions;
+  const SplitTerminalView({
+    super.key,
+    this.onNavigateToSettings,
+    this.toolbarActions = const [],
+  });
 
   @override
   State<SplitTerminalView> createState() => _SplitTerminalViewState();
 }
 
 class _SplitTerminalViewState extends State<SplitTerminalView> {
+  bool _maximized = false;
 
   void _sendCommand(TerminalSession session, String command) {
     session.terminal.textInput(command);
@@ -112,7 +120,10 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
       lp.ensureGroup(activeId);
       lp.activateSession(activeId);
     });
-    layout.ensureGroup(activeId, notify: false); // first-frame bind without notify
+    layout.ensureGroup(
+      activeId,
+      notify: false,
+    ); // first-frame bind without notify
     final group = layout.groupForSession(activeId) ?? layout.activeGroup;
     if (group == null) {
       return const Center(
@@ -128,104 +139,184 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
         ...termSessions.where((s) => s.id == id),
     ];
 
-    return Column(
+    final ssh = active is SshSession && !active.isWatch;
+    final showInput = layout.inputBarVisible && _canRunSnippetTarget(context);
+    final showFiles = layout.filesVisible && !_maximized;
+    final showMonitor = layout.monitorPanelVisible && ssh && !_maximized;
+    final showSnippets =
+        snippetsEnabled && layout.snippetsPanelVisible && !_maximized;
+    final showConfig = layout.configPanelVisible && !_maximized;
+    final center = Column(
       children: [
         BroadcastToolbar(
           onSplitRight: () => _split(context, SplitAxis.horizontal),
           onSplitDown: () => _split(context, SplitAxis.vertical),
           onClosePane: () => _closePane(context),
+          onMaximize: () => setState(() => _maximized = !_maximized),
+          maximized: _maximized,
+          actions: [
+            if (ssh && active.status == SessionStatus.connected)
+              RecordButton(session: active),
+            ...widget.toolbarActions,
+          ],
         ),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final hasRightPanel =
-                  layout.configPanelVisible ||
-                  layout.monitorPanelVisible ||
-                  (snippetsEnabled && layout.snippetsPanelVisible);
-              final rightWidth = hasRightPanel
-                  ? WorkspaceSidePanel.panelWidth
-                  : 0.0;
-              final available = constraints.maxWidth - rightWidth - 280;
-              final filesWidth = layout.filesWidth.clamp(
-                240.0,
-                available.clamp(240.0, 520.0),
-              );
-              final minWidth =
-                  (layout.filesVisible ? filesWidth + 5 : 0) + rightWidth + 280;
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: constraints.maxWidth < minWidth
-                      ? minWidth
-                      : constraints.maxWidth,
-                  height: constraints.maxHeight,
-                  child: Row(
-                    children: [
-                      Offstage(
-                        key: const ValueKey('terminal-files'),
-                        offstage: !layout.filesVisible,
-                        child: SizedBox(
-                          width: filesWidth,
-                          child: TerminalFileWorkspace(
-                            visible: layout.filesVisible,
-                          ),
-                        ),
-                      ),
-                      if (layout.filesVisible)
-                        MouseRegion(
-                          cursor: SystemMouseCursors.resizeColumn,
-                          child: GestureDetector(
-                            key: const ValueKey('file-workspace-divider'),
-                            behavior: HitTestBehavior.opaque,
-                            onHorizontalDragUpdate: (event) =>
-                                layout.resizeFiles(filesWidth + event.delta.dx),
-                            child: const SizedBox(
-                              width: 5,
-                              child: Center(
-                                child: VerticalDivider(
-                                  width: 1,
-                                  thickness: 1,
-                                  color: Color(0xFF303030),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      Expanded(
-                        child: _buildNode(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: showInput ? TerminalInputBar.barHeight : 0,
+                ),
+                child: _buildNode(
+                  context,
+                  group.root,
+                  group,
+                  groupSessions,
+                  layout,
+                ),
+              ),
+              if (showInput)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: TerminalInputBar(
+                    key: ValueKey(active.id),
+                    sessionId: active.id,
+                    autofocus: false,
+                    broadcast:
+                        layout.broadcastEnabled && groupSessions.length > 1,
+                    cwd: context.select<ShellIntegrationProvider, String?>(
+                      (p) => p.cwdFor(active.id),
+                    ),
+                    listDir: ssh
+                        ? (dir) => context.read<SshService>().listDirectory(
+                            active.host,
+                            dir,
+                          )
+                        : null,
+                    onSubmit: (command) {
+                      final current = context
+                          .read<SessionProvider>()
+                          .activeSession;
+                      if (current?.id != active.id || !_writable(current)) {
+                        return;
+                      }
+                      if (layout.broadcastEnabled && groupSessions.length > 1) {
+                        _broadcastCommand(
                           context,
-                          group.root,
-                          group,
-                          groupSessions,
+                          groupSessions.where(_writable).toList(),
+                          command,
                           layout,
-                        ),
-                      ),
-                      if (snippetsEnabled && layout.snippetsPanelVisible)
-                        TerminalSnippetsPanel(
-                          canRun: _canRunSnippetTarget(context),
-                          onRunSnippet: (snippet) =>
-                              _runSnippetOnActive(context, snippet.command),
-                          onClose: layout.toggleSnippetsPanel,
-                        ),
-                      if (layout.configPanelVisible)
-                        TerminalConfigPanel(
-                          onClose: () =>
-                              layout.toggleSidePanel(SidePanel.terminalConfig),
-                          onOpenSettings: widget.onNavigateToSettings,
-                        ),
-                      KeepAliveOffstage(
-                        key: const ValueKey('terminal-monitor'),
-                        active: layout.monitorPanelVisible,
-                        child: const TerminalMonitorPanel(),
-                      ),
-                    ],
+                          sourceSessionId: active.id,
+                        );
+                      } else {
+                        _sendCommand(active, command);
+                      }
+                    },
+                    onDismiss: layout.toggleInputBar,
                   ),
                 ),
-              );
-            },
+            ],
           ),
         ),
       ],
+    );
+    return ColoredBox(
+      color: workspaceSurface,
+      child: Row(
+        children: [
+          if (!_maximized)
+            WorkspaceRail(left: true, onSettings: widget.onNavigateToSettings),
+          Expanded(
+            key: const ValueKey('workspace-body'),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final terminalMin = (box.maxWidth - 498).clamp(234.0, 282.0);
+                final fixedRight = showConfig || showSnippets
+                    ? WorkspaceSidePanel.panelWidth
+                    : 0.0;
+                final maxMonitor =
+                    (box.maxWidth - terminalMin - (showFiles ? 245 : 0) - 5)
+                        .clamp(248.0, 520.0);
+                final monitorWidth = layout.monitorWidth.clamp(
+                  248.0,
+                  maxMonitor,
+                );
+                final right = showMonitor ? monitorWidth + 5 : fixedRight;
+                final maxFiles = (box.maxWidth - right - terminalMin - 5).clamp(
+                  240.0,
+                  520.0,
+                );
+                final filesWidth = layout.filesWidth.clamp(240.0, maxFiles);
+                final minWidth =
+                    (showFiles ? filesWidth + 5 : 0) + right + terminalMin;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: box.maxWidth < minWidth ? minWidth : box.maxWidth,
+                    height: box.maxHeight,
+                    child: Row(
+                      children: [
+                        Offstage(
+                          key: const ValueKey('terminal-files'),
+                          offstage: !showFiles,
+                          child: SizedBox(
+                            width: filesWidth,
+                            child: TerminalFileWorkspace(visible: showFiles),
+                          ),
+                        ),
+                        if (showFiles)
+                          WorkspaceDividerHandle(
+                            key: const ValueKey('file-workspace-divider'),
+                            onDrag: (delta) => layout.resizeFiles(
+                              (filesWidth + delta).clamp(240.0, maxFiles),
+                            ),
+                          ),
+                        Expanded(
+                          key: const ValueKey('terminal-center'),
+                          child: center,
+                        ),
+                        if (showSnippets)
+                          TerminalSnippetsPanel(
+                            canRun: _canRunSnippetTarget(context),
+                            onRunSnippet: (snippet) =>
+                                _runSnippetOnActive(context, snippet.command),
+                            onClose: layout.toggleSnippetsPanel,
+                          ),
+                        if (showConfig)
+                          TerminalConfigPanel(
+                            onClose: () => layout.toggleSidePanel(
+                              SidePanel.terminalConfig,
+                            ),
+                            onOpenSettings: widget.onNavigateToSettings,
+                          ),
+                        if (showMonitor)
+                          WorkspaceDividerHandle(
+                            key: const ValueKey('monitor-workspace-divider'),
+                            onDrag: (delta) => layout.resizeMonitor(
+                              (monitorWidth - delta).clamp(248.0, maxMonitor),
+                            ),
+                          ),
+                        KeepAliveOffstage(
+                          key: const ValueKey('terminal-monitor'),
+                          active: showMonitor,
+                          child: SizedBox(
+                            width: monitorWidth,
+                            child: const TerminalMonitorPanel(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (!_maximized) WorkspaceRail(left: false, monitorAvailable: ssh),
+        ],
+      ),
     );
   }
 
@@ -247,7 +338,10 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
   }
 
   bool _canRunSnippetTarget(BuildContext context) {
-    final active = context.read<SessionProvider>().activeSession;
+    return _writable(context.read<SessionProvider>().activeSession);
+  }
+
+  bool _writable(Object? active) {
     return switch (active) {
       SshSession s => !s.isWatch && s.status == SessionStatus.connected,
       LocalSession s => s.status == LocalSessionStatus.running,
@@ -270,20 +364,14 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
     TerminalLayoutProvider layout,
   ) {
     return switch (node) {
-      PaneLeaf leaf => _buildPane(
-          context,
-          leaf,
-          group,
-          groupSessions,
-          layout,
-        ),
+      PaneLeaf leaf => _buildPane(context, leaf, group, groupSessions, layout),
       PaneBranch branch => _buildBranch(
-          context,
-          branch,
-          group,
-          groupSessions,
-          layout,
-        ),
+        context,
+        branch,
+        group,
+        groupSessions,
+        layout,
+      ),
     };
   }
 
@@ -300,20 +388,8 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
       thickness: SplitTerminalView._dividerThickness,
       color: SplitTerminalView._dividerColor,
       onResize: (newRatio) => layout.resizeBranch(branch.id, newRatio),
-      first: _buildNode(
-        context,
-        branch.first,
-        group,
-        groupSessions,
-        layout,
-      ),
-      second: _buildNode(
-        context,
-        branch.second,
-        group,
-        groupSessions,
-        layout,
-      ),
+      first: _buildNode(context, branch.first, group, groupSessions, layout),
+      second: _buildNode(context, branch.second, group, groupSessions, layout),
     );
   }
 
@@ -324,22 +400,25 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
     List<TerminalSession> groupSessions,
     TerminalLayoutProvider layout,
   ) {
-    final session = groupSessions.where((s) => s.id == leaf.sessionId).firstOrNull;
+    final session = groupSessions
+        .where((s) => s.id == leaf.sessionId)
+        .firstOrNull;
     if (session == null) return _buildEmptyPane();
 
     final focused = group.focusedPaneId == leaf.id;
-    final showInput = layout.inputBarVisible &&
-        (focused || layout.broadcastEnabled);
-
     final multi = group.paneCount > 1;
     return Container(
       key: ValueKey('pane-${leaf.id}'),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: focused ? SplitTerminalView._focusBorder : const Color(0xFF2A2A2A),
-          width: focused ? 2 : 1,
-        ),
-      ),
+      decoration: !multi
+          ? null
+          : BoxDecoration(
+              border: Border.all(
+                color: focused
+                    ? SplitTerminalView._focusBorder
+                    : const Color(0xFF2A2A2A),
+                width: focused ? 2 : 1,
+              ),
+            ),
       child: Column(
         children: [
           if (multi)
@@ -377,33 +456,6 @@ class _SplitTerminalViewState extends State<SplitTerminalView> {
               child: _paneContent(context, session),
             ),
           ),
-          if (showInput)
-            TerminalInputBar(
-              sessionId: session.id,
-              cwd: context.select<ShellIntegrationProvider, String?>(
-                (p) => p.cwdFor(session.id),
-              ),
-              listDir: session is SshSession
-                  ? (dir) => context.read<SshService>().listDirectory(
-                      session.host,
-                      dir,
-                    )
-                  : null,
-              onSubmit: (cmd) {
-                if (layout.broadcastEnabled) {
-                  _broadcastCommand(
-                    context,
-                    groupSessions,
-                    cmd,
-                    layout,
-                    sourceSessionId: session.id,
-                  );
-                } else {
-                  _sendCommand(session, cmd);
-                }
-              },
-              onDismiss: () => layout.toggleInputBar(),
-            ),
         ],
       ),
     );
@@ -468,7 +520,10 @@ class _BranchLayout extends StatelessWidget {
       builder: (context, constraints) {
         final maxExtent =
             (isRow ? constraints.maxWidth : constraints.maxHeight) - thickness;
-        final firstExtent = (maxExtent * ratio).clamp(maxExtent * 0.1, maxExtent * 0.9);
+        final firstExtent = (maxExtent * ratio).clamp(
+          maxExtent * 0.1,
+          maxExtent * 0.9,
+        );
         final secondExtent = maxExtent - firstExtent;
 
         Widget divider = MouseRegion(
@@ -519,7 +574,6 @@ class _BranchLayout extends StatelessWidget {
     );
   }
 }
-
 
 class _PaneChrome extends StatelessWidget {
   final String title;

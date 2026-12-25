@@ -19,6 +19,7 @@ import '../services/ssh_service.dart';
 import 'file_tree_view.dart';
 import 'local_file_panel.dart';
 import 'sftp_panel.dart';
+import 'workspace_chrome.dart';
 import 'keep_alive_offstage.dart';
 
 class _Files {
@@ -131,35 +132,28 @@ class _TerminalFileWorkspaceState extends State<TerminalFileWorkspace> {
           color: const Color(0xFF141414),
           child: Column(
             children: [
-              SizedBox(
-                height: 36,
-                child: Row(
-                  children: [
-                    const SizedBox(width: 12),
-                    const Icon(
-                      Icons.account_tree_outlined,
-                      size: 15,
-                      color: Color(0xFF22C55E),
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: LText(
-                        'File workspace',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF22C55E),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: tr(context, 'Close file workspace'),
-                      onPressed: context
-                          .read<TerminalLayoutProvider>()
-                          .toggleFiles,
-                      icon: const Icon(Icons.close, size: 16),
-                    ),
-                  ],
-                ),
+              WorkspaceHeader(
+                'File workspace',
+                closeTitle: 'Close file workspace',
+                close: context.read<TerminalLayoutProvider>().toggleFiles,
+                trailing: [
+                  WorkspaceButton(
+                    Icons.unfold_less,
+                    'Collapse all',
+                    () => setState(() {
+                      _files[active?.id]?.remoteTree.expanded.clear();
+                      _files[active?.id]?.localTree.expanded.clear();
+                    }),
+                    size: 15,
+                  ),
+                  WorkspaceButton(
+                    Icons.compress,
+                    'Reset file panel width',
+                    () =>
+                        context.read<TerminalLayoutProvider>().resizeFiles(324),
+                    size: 15,
+                  ),
+                ],
               ),
               Expanded(child: content),
             ],

@@ -4670,5 +4670,65 @@
   ],
   "Stop following terminal directory": [
     "manual"
+  ],
+  "Command bar": [
+    "manual"
+  ],
+  "Restore panels": [
+    "manual"
+  ],
+  "Maximize terminal": [
+    "manual"
+  ],
+  "Broadcast to writable panes": [
+    "manual"
+  ],
+  "Enter command": [
+    "manual"
+  ],
+  "Send command": [
+    "manual"
+  ],
+  "Close command bar": [
+    "manual"
+  ],
+  "Reset file panel width": [
+    "manual"
+  ],
+  "Reset monitor width": [
+    "manual"
+  ],
+  "Tree view": [
+    "manual"
+  ],
+  "Session bookmarks": [
+    "manual"
+  ],
+  "Remove bookmark": [
+    "manual"
+  ],
+  "Bookmark directory": [
+    "manual"
+  ],
+  "Time zone": [
+    "manual"
+  ],
+  "Processes": [
+    "manual"
+  ],
+  "Used": [
+    "manual"
+  ],
+  "Reclaimable": [
+    "manual"
+  ],
+  "Available": [
+    "manual"
+  ],
+  "Free": [
+    "manual"
+  ],
+  "Disk": [
+    "manual"
   ]
 }

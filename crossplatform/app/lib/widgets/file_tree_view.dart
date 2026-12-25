@@ -125,6 +125,40 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> {
     }
   }
 
+  Widget _fileIcon(String name) {
+    final (icon, color) = switch (name.toLowerCase().split('.').last) {
+      'jpg' ||
+      'jpeg' ||
+      'png' ||
+      'webp' ||
+      'svg' ||
+      'gif' => (Icons.image, 0xFF8AC59F),
+      'sh' ||
+      'zsh' ||
+      'bashrc' ||
+      'profile' ||
+      'zshrc' => (Icons.terminal, 0xFFCAAC55),
+      'conf' ||
+      'ini' ||
+      'toml' ||
+      'env' ||
+      'yaml' ||
+      'yml' => (Icons.settings_outlined, 0xFF77ACCB),
+      'zip' || 'gz' || 'tar' || 'xz' => (Icons.folder_zip_outlined, 0xFFD49262),
+      'ts' ||
+      'js' ||
+      'py' ||
+      'go' ||
+      'dart' ||
+      'json' ||
+      'rs' ||
+      'html' => (Icons.code, 0xFF9AB2E3),
+      'md' || 'txt' || 'log' => (Icons.description_outlined, 0xFFBAAFD4),
+      _ => (Icons.insert_drive_file_outlined, 0xFFB8B8B8),
+    };
+    return Icon(icon, size: 16, color: Color(color));
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[];
@@ -149,11 +183,18 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> {
                 if (directory) _toggle(entry);
               },
               child: Container(
-                height: 30,
-                color: widget.isSelected(entry)
-                    ? const Color(0xFF22C55E).withValues(alpha: 0.18)
-                    : null,
-                padding: EdgeInsets.only(left: (depth * 16.0).clamp(0, 128)),
+                height: 25,
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(5),
+                  color: widget.isSelected(entry)
+                      ? const Color(0xFF639967)
+                      : null,
+                ),
+                padding: EdgeInsets.only(left: (depth * 23.0).clamp(0, 112)),
                 child: Row(
                   children: [
                     SizedBox(
@@ -176,22 +217,21 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> {
                               onPressed: () => _toggle(entry),
                               icon: Icon(
                                 expanded
-                                    ? Icons.expand_more
-                                    : Icons.chevron_right,
+                                    ? Icons.arrow_drop_down
+                                    : Icons.arrow_right,
                               ),
                             )
                           : null,
                     ),
-                    Icon(
-                      directory
-                          ? (expanded ? Icons.folder_open : Icons.folder)
-                          : Icons.insert_drive_file_outlined,
-                      size: 16,
-                      color: directory
-                          ? const Color(0xFFE5C45A)
-                          : const Color(0xFF999999),
-                    ),
-                    const SizedBox(width: 7),
+                    if (directory)
+                      Icon(
+                        expanded ? Icons.folder_open : Icons.folder,
+                        size: 17,
+                        color: const Color(0xFFE5CA76),
+                      )
+                    else
+                      _fileIcon(widget.nameOf(entry)),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: GestureDetector(
                         onDoubleTap: () => widget.onOpen(entry),
@@ -201,14 +241,18 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> {
                             widget.nameOf(entry),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFFD4D4D4),
+                              color: widget.isSelected(entry)
+                                  ? Colors.white
+                                  : const Color(0xFFE0E0E0),
                             ),
                           ),
                         ),
                       ),
                     ),
+                    if (widget.isSelected(entry))
+                      const Icon(Icons.check, size: 13),
                     const SizedBox(width: 8),
                   ],
                 ),

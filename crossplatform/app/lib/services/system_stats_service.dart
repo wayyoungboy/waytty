@@ -73,4 +73,8 @@ const _kCommand =
     r'printf "__UPTIME__\n"; cat /proc/uptime 2>/dev/null; '
     r'printf "__LOAD__\n"; cat /proc/loadavg 2>/dev/null; '
     r'printf "__NET__\n"; cat /proc/net/dev 2>/dev/null; '
+    r'printf "\n__INFO__\n"; grep "^PRETTY_NAME=" /etc/os-release 2>/dev/null; date "+%Z %z"; '
+    r'printf "__MOUNTS__\n"; cut -d " " -f 1-3 /proc/mounts 2>/dev/null | head -256; '
+    r'printf "__IO__\n"; head -256 /proc/diskstats 2>/dev/null; '
+    r'printf "__TASKS__\n"; ps -eo pcpu=,pmem=,comm= --sort=-pcpu 2>/dev/null | head -20; '
     r'printf "__PORTS__\n"; (ss -tulpn 2>/dev/null || netstat -tulpn 2>/dev/null) | head -201';

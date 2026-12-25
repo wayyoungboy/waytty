@@ -17,6 +17,7 @@ import 'path_breadcrumb.dart';
 import 'entry_context_menu.dart';
 import 'permissions_dialog.dart';
 import 'file_tree_view.dart';
+import 'workspace_chrome.dart';
 
 class SftpPanel extends StatefulWidget {
   final Host? host;
@@ -58,6 +59,8 @@ class SftpPanel extends StatefulWidget {
 class _SftpPanelState extends State<SftpPanel> {
   int _loadGeneration = 0;
   bool _followTerminal = false;
+  bool _treeMode = true;
+  final _bookmarks = <String>{};
   String? _lastTerminalPath;
 
   @override
@@ -330,7 +333,10 @@ class _SftpPanelState extends State<SftpPanel> {
       child: Consumer<SftpPanelProvider>(
         builder: (context, prov, _) => Column(
           children: [
-            _buildHeader(prov),
+            if (widget.treeCache == null)
+              _buildHeader(prov)
+            else
+              _workspaceTools(prov),
             if (prov.filterVisible) _buildFilterBar(prov),
             _buildPathBar(prov),
             Expanded(child: _buildContent(prov)),
@@ -394,6 +400,170 @@ class _SftpPanelState extends State<SftpPanel> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _workspaceTools(SftpPanelProvider prov) {
+    final path = prov.currentPath;
+    final saved = _bookmarks.contains(path);
+    final elevated = widget.host!.sftpMode != SftpMode.normal;
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: const BoxDecoration(border: Border(bottom: workspaceDivider)),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final extent = (box.maxWidth / (elevated ? 11 : 10)).clamp(
+            21.0,
+            32.0,
+          );
+          Widget tool(
+            IconData icon,
+            String title,
+            VoidCallback? onTap, {
+            bool active = false,
+          }) => WorkspaceButton(
+            icon,
+            title,
+            onTap,
+            selected: active,
+            extent: extent,
+            size: 15,
+          );
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              tool(
+                Icons.account_tree_outlined,
+                'Tree view',
+                () => setState(() => _treeMode = true),
+                active: _treeMode,
+              ),
+              tool(
+                Icons.format_list_bulleted,
+                'List view',
+                () => setState(() => _treeMode = false),
+                active: !_treeMode,
+              ),
+              tool(
+                Icons.my_location,
+                'Go to terminal directory',
+                widget.terminalPath == null
+                    ? null
+                    : () => _loadDirectory(widget.terminalPath!),
+              ),
+              tool(
+                Icons.sync,
+                _followTerminal
+                    ? 'Stop following terminal directory'
+                    : 'Follow terminal directory',
+                widget.terminalPath == null && !_followTerminal
+                    ? null
+                    : () => setState(() {
+                        _followTerminal = !_followTerminal;
+                        _lastTerminalPath = null;
+                      }),
+                active: _followTerminal,
+              ),
+              tool(
+                Icons.search,
+                'Filter',
+                prov.toggleFilterVisible,
+                active: prov.filterVisible,
+              ),
+              PopupMenuButton<String>(
+                tooltip: tr(context, 'Session bookmarks'),
+                onSelected: (target) {
+                  if (target.isEmpty) {
+                    setState(() {
+                      if (saved) {
+                        _bookmarks.remove(path);
+                      } else {
+                        _bookmarks.add(path);
+                      }
+                    });
+                  } else {
+                    _loadDirectory(target);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: '',
+                    child: LText(
+                      saved ? 'Remove bookmark' : 'Bookmark directory',
+                    ),
+                  ),
+                  if (_bookmarks.isNotEmpty) const PopupMenuDivider(),
+                  for (final item in _bookmarks)
+                    PopupMenuItem(
+                      value: item,
+                      child: Text(item, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                child: SizedBox.square(
+                  dimension: extent,
+                  child: Icon(
+                    saved ? Icons.favorite : Icons.favorite_border,
+                    size: 15,
+                    color: saved ? workspaceGreen : const Color(0xFFCDCDCD),
+                  ),
+                ),
+              ),
+              tool(
+                Icons.note_add_outlined,
+                'New File',
+                () => _showNewFileDialog(prov),
+              ),
+              tool(
+                Icons.create_new_folder_outlined,
+                'New Folder',
+                () => _showNewFolderDialog(prov),
+              ),
+              tool(Icons.refresh, 'Refresh', () => _loadDirectory(path)),
+              if (elevated)
+                Tooltip(
+                  message: tr(context, 'SFTP runs elevated on this host'),
+                  child: const Icon(
+                    Icons.admin_panel_settings_outlined,
+                    color: Colors.redAccent,
+                    size: 16,
+                  ),
+                ),
+              PopupMenuButton<String>(
+                tooltip: tr(context, 'Actions'),
+                onSelected: (choice) {
+                  final selection = prov.selectedEntries;
+                  if (choice == 'rename' && selection.length == 1) {
+                    _showRenameDialog(prov, selection.first);
+                  }
+                  if (choice == 'delete' && selection.isNotEmpty) {
+                    _showDeleteConfirm(prov, selection.toList());
+                  }
+                },
+                itemBuilder: (_) => [
+                  _menuItem(
+                    'rename',
+                    Icons.drive_file_rename_outline,
+                    'Rename',
+                    enabled: prov.selectedEntries.length == 1,
+                  ),
+                  _menuItem(
+                    'delete',
+                    Icons.delete_outline,
+                    'Delete',
+                    enabled: prov.selectedEntries.isNotEmpty,
+                    isDestructive: true,
+                  ),
+                ],
+                child: SizedBox.square(
+                  dimension: extent,
+                  child: const Icon(Icons.more_vert, size: 16),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -666,7 +836,9 @@ class _SftpPanelState extends State<SftpPanel> {
             tooltip: tr(context, "Back"),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ),
           IconButton(
             icon: Icon(
@@ -685,7 +857,9 @@ class _SftpPanelState extends State<SftpPanel> {
             tooltip: tr(context, "Forward"),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ),
           const SizedBox(width: 2),
           // Breadcrumb gets the remaining row width (it was squeezed to zero
@@ -697,43 +871,21 @@ class _SftpPanelState extends State<SftpPanel> {
               editablePath: prov.currentPath,
             ),
           ),
-          if (widget.treeCache != null) ...[
+          if (widget.treeCache == null)
             IconButton(
-              tooltip: tr(context, 'Go to terminal directory'),
-              onPressed: widget.terminalPath == null
-                  ? null
-                  : () => _loadDirectory(widget.terminalPath!),
-              icon: const Icon(Icons.my_location, size: 14),
+              icon: const Icon(
+                Icons.refresh,
+                size: 13,
+                color: Color(0xFF555555),
+              ),
+              onPressed: () => _loadDirectory(prov.currentPath),
+              tooltip: tr(context, "Refresh"),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
             ),
-            IconButton(
-              tooltip: tr(context, _followTerminal
-                  ? 'Stop following terminal directory'
-                  : 'Follow terminal directory'),
-              isSelected: _followTerminal,
-              onPressed: widget.terminalPath == null && !_followTerminal
-                  ? null
-                  : () => setState(() {
-                      _followTerminal = !_followTerminal;
-                      _lastTerminalPath = null;
-                    }),
-              icon: const Icon(Icons.sync, size: 15),
-              selectedIcon: const Icon(Icons.sync, size: 15, color: Color(0xFF45B57A)),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            ),
-          ],
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 13, color: Color(0xFF555555)),
-            onPressed: () => _loadDirectory(prov.currentPath),
-            tooltip: tr(context, "Refresh"),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 26, height: 26),
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-          ),
         ],
       ),
     );
@@ -761,7 +913,7 @@ class _SftpPanelState extends State<SftpPanel> {
         ),
       );
     }
-    if (widget.treeCache != null && prov.entries.isNotEmpty) {
+    if (widget.treeCache != null && _treeMode && prov.entries.isNotEmpty) {
       return FileTreeView<SftpEntry>(
         root: prov.currentPath,
         revision: prov.entriesRevision,
@@ -1147,7 +1299,10 @@ class _SftpPanelState extends State<SftpPanel> {
         ],
       ),
     );
-    if (newName == null || newName.isEmpty || newName == entry.name || !mounted) {
+    if (newName == null ||
+        newName.isEmpty ||
+        newName == entry.name ||
+        !mounted) {
       return;
     }
     final slash = entry.path.lastIndexOf('/');

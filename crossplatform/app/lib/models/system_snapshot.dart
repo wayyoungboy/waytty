@@ -1,6 +1,10 @@
 import 'network_stats.dart';
 
 class SystemSnapshot {
+  final String? systemName, timeZone;
+  final int? freeMemBytes;
+  final List<({double cpu, double memory, String name})> processes;
+  final Map<String, ({int read, int write})> diskSectors;
   final double cpuPercent;
 
   /// Linux logical CPU IDs. Null means no valid delta (new/reset/stalled core).
@@ -18,6 +22,11 @@ class SystemSnapshot {
   final List<NetworkStats> network;
 
   const SystemSnapshot({
+    this.systemName,
+    this.timeZone,
+    this.freeMemBytes,
+    this.processes = const [],
+    this.diskSectors = const {},
     required this.cpuPercent,
     required this.totalMemBytes,
     required this.usedMemBytes,
@@ -46,7 +55,24 @@ class SystemSnapshot {
             .map((name) => int.parse(name.substring(3)))
             .toList()
           ..sort();
+    final info = (sections['__INFO__'] ?? '').split('\n');
+    final name = info
+        .where((line) => line.startsWith('PRETTY_NAME='))
+        .firstOrNull;
+    final zone = info
+        .where((line) => RegExp(r'^[^\s]+ [+-]\d{4}$').hasMatch(line))
+        .firstOrNull;
+    final free = RegExp(
+      r'^MemFree:\s+(\d+)',
+      multiLine: true,
+    ).firstMatch(sections['__MEM__'] ?? '');
+    final freeKb = int.tryParse(free?.group(1) ?? '');
     return SystemSnapshot(
+      systemName: name?.substring(12).replaceAll('"', '').trim(),
+      timeZone: zone,
+      processes: _processes(sections['__TASKS__'] ?? ''),
+      diskSectors: _sectors(sections['__IO__'] ?? ''),
+      freeMemBytes: freeKb == null ? null : freeKb * 1024,
       cpuPercent: _cpuPercent(cpuBefore['cpu'], cpuAfter['cpu']) ?? 0.0,
       cpuCorePercent: Map.unmodifiable({
         for (final id in coreIds)
@@ -54,7 +80,10 @@ class SystemSnapshot {
       }),
       totalMemBytes: mem.$1,
       usedMemBytes: mem.$2,
-      disks: _parseDisks(sections['__DISK__'] ?? ''),
+      disks: _parseDisks(
+        sections['__DISK__'] ?? '',
+        sections['__MOUNTS__'] ?? '',
+      ),
       uptime: _parseUptime(sections['__UPTIME__'] ?? ''),
       ports: _parsePorts(sections['__PORTS__'] ?? ''),
       timestamp: timestamp,
@@ -83,6 +112,10 @@ class SystemSnapshot {
       '__PORTS__',
       '__LOAD__',
       '__NET__',
+      '__INFO__',
+      '__TASKS__',
+      '__IO__',
+      '__MOUNTS__',
     };
     final sections = <String, String>{};
     String? currentKey;
@@ -197,7 +230,88 @@ class SystemSnapshot {
     'none',
   };
 
-  static List<DiskMount> _parseDisks(String section) {
+  static List<({double cpu, double memory, String name})> _processes(
+    String section,
+  ) {
+    final rows = <({double cpu, double memory, String name})>[];
+    final pattern = RegExp(r'^\s*([\d.]+)\s+([\d.]+)\s+(.+)$');
+    for (final line in section.split('\n')) {
+      final m = pattern.firstMatch(line);
+      if (m == null) continue;
+      final cpu = double.tryParse(m[1]!);
+      final memory = double.tryParse(m[2]!);
+      if (cpu == null || !cpu.isFinite || memory == null || !memory.isFinite) {
+        continue;
+      }
+      rows.add((cpu: cpu, memory: memory, name: m[3]!.trim()));
+      if (rows.length >= 20) break;
+    }
+    return rows;
+  }
+
+  static Map<String, ({int read, int write})> _sectors(String section) {
+    final values = <String, ({int read, int write})>{};
+    for (final line in section.split('\n')) {
+      final fields = line.trim().split(RegExp(r'\s+'));
+      if (fields.length < 10) continue;
+      final read = int.tryParse(fields[5]);
+      final write = int.tryParse(fields[9]);
+      if (read == null || write == null || read < 0 || write < 0) continue;
+      values['/dev/${fields[2]}'] = (read: read, write: write);
+    }
+    return values;
+  }
+
+  NetworkStatsDelta? networkRate(
+    NetworkStats current,
+    SystemSnapshot? previous,
+  ) {
+    if (previous == null || uptime <= previous.uptime) return null;
+    final last = previous.network
+        .where((n) => n.interface == current.interface)
+        .firstOrNull;
+    if (last == null ||
+        current.rxBytes < last.rxBytes ||
+        current.txBytes < last.txBytes) {
+      return null;
+    }
+    final seconds =
+        (uptime - previous.uptime).inMicroseconds /
+        Duration.microsecondsPerSecond;
+    return NetworkStatsDelta(
+      rxBytesPerSec: ((current.rxBytes - last.rxBytes) / seconds).round(),
+      txBytesPerSec: ((current.txBytes - last.txBytes) / seconds).round(),
+    );
+  }
+
+  // Linux diskstats reports sectors of 512 bytes. Never combine parent
+  // devices and partitions or infer rates from missing/reset counters.
+  ({int read, int write})? diskRate(DiskMount disk, SystemSnapshot? previous) {
+    if (previous == null || uptime <= previous.uptime) return null;
+    final now = diskSectors[disk.source];
+    final last = previous.diskSectors[disk.source];
+    if (now == null ||
+        last == null ||
+        now.read < last.read ||
+        now.write < last.write) {
+      return null;
+    }
+    final seconds = (uptime - previous.uptime).inMilliseconds / 1000;
+    if (seconds <= 0) return null;
+    return (
+      read: ((now.read - last.read) * 512 / seconds).round(),
+      write: ((now.write - last.write) * 512 / seconds).round(),
+    );
+  }
+
+  static List<DiskMount> _parseDisks(String section, String mounts) {
+    final types = <String, String>{};
+    for (final line in mounts.split('\n')) {
+      final fields = line.split(' ');
+      if (fields.length >= 3) {
+        types[fields[1].replaceAll(r'\040', ' ')] = fields[2];
+      }
+    }
     final result = <DiskMount>[];
     final lines = section.split('\n').skip(1); // skip header
     for (final line in lines) {
@@ -216,6 +330,8 @@ class SystemSnapshot {
           mountPoint: mount,
           totalKb: totalKb,
           usedKb: usedKb,
+          availableKb: int.tryParse(parts[3]),
+          fileSystem: types[mount],
         ),
       );
     }
@@ -310,12 +426,16 @@ class DiskMount {
   final String mountPoint;
   final int totalKb;
   final int usedKb;
+  final String? fileSystem;
+  final int? availableKb;
 
   const DiskMount({
     required this.source,
     required this.mountPoint,
     required this.totalKb,
     required this.usedKb,
+    this.fileSystem,
+    this.availableKb,
   });
 
   double get usedPercent =>

@@ -2,6 +2,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yourssh/models/system_snapshot.dart';
 
 void main() {
+  test('monitor parses display metadata, bounded processes and disk rates', () {
+    SystemSnapshot sample(int seconds, int reads, int writes) =>
+        SystemSnapshot.fromShellOutput('''
+__INFO__
+PRETTY_NAME="Ubuntu 24.04 LTS"
+UTC +0000
+__UPTIME__
+$seconds.2 0.0
+__DISK__
+Filesystem 1K-blocks Used Available Use% Mounted on
+/dev/vda1 100000 45000 49500 48% /
+__MOUNTS__
+/dev/vda1 / ext4 rw 0 0
+__IO__
+252 1 vda1 120 0 $reads 0 33 0 $writes 0 0 0 0
+bad
+__TASKS__
+ 11.2  1.3 example
+  5.2  0.2 task worker
+nan 1 invalid
+0.1 bad ignored
+''');
+    final first = sample(12, 40, 80);
+    final next = sample(17, 50, 100);
+    expect(first.systemName, 'Ubuntu 24.04 LTS');
+    expect(first.timeZone, 'UTC +0000');
+    expect(first.processes.map((p) => p.name), ['example', 'task worker']);
+    expect(first.disks.single.fileSystem, 'ext4');
+    expect(first.disks.single.availableKb, 49500);
+    expect(next.diskRate(next.disks.single, first), (read: 1024, write: 2048));
+    expect(first.diskRate(first.disks.single, next), isNull);
+    expect(sample(22, 20, 40).diskRate(first.disks.single, next), isNull);
+    expect(next.diskRate(next.disks.single, null), isNull);
+  });
   test('CPU guest counters are not double-counted', () {
     final s = SystemSnapshot.fromShellOutput('''
 __CPU1__

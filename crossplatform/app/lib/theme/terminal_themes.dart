@@ -8,6 +8,7 @@ class TerminalThemeEntry {
 }
 
 const List<TerminalThemeEntry> kTerminalThemes = [
+  TerminalThemeEntry('Midnight', _midnight),
   TerminalThemeEntry('Dracula', _dracula),
   TerminalThemeEntry('One Dark', _oneDark),
   TerminalThemeEntry('Tokyo Night', _tokyoNight),
@@ -61,6 +62,22 @@ TerminalTheme terminalThemeByName(String name) {
       .firstWhere((e) => e.name == name, orElse: () => kTerminalThemes.first)
       .data;
 }
+
+const _midnight = TerminalTheme(
+  cursor: Color(0xFFD4D4D8), selection: Color(0x88617B9F),
+  foreground: Color(0xFFEBEBEF), background: Color(0xFF101018),
+  black: Color(0xFF20202A), red: Color(0xFFE17D83),
+  green: Color(0xFF93CA8A), yellow: Color(0xFFEBD381),
+  blue: Color(0xFF84A7D9), magenta: Color(0xFFC0A0E4),
+  cyan: Color(0xFF91DCDC), white: Color(0xFFD6D6DD),
+  brightBlack: Color(0xFF828796), brightRed: Color(0xFFFF9B99),
+  brightGreen: Color(0xFFACDF9F), brightYellow: Color(0xFFFFE49F),
+  brightBlue: Color(0xFFA2BEED), brightMagenta: Color(0xFFD9BAFF),
+  brightCyan: Color(0xFFACF5E5), brightWhite: Color(0xFFFFFFFF),
+  searchHitBackground: Color(0xFFFFB86C),
+  searchHitBackgroundCurrent: Color(0xFFFF5555),
+  searchHitForeground: Color(0xFF101018),
+);
 
 // ── Dracula ───────────────────────────────────────────────
 const _dracula = TerminalTheme(

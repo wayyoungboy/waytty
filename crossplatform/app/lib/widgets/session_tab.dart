@@ -244,7 +244,7 @@ class _SessionTabState extends State<SessionTab> {
 
   @override
   Widget build(BuildContext context) {
-    final labelColor = widget.isActive ? AppColors.accent : const Color(0xFF888888);
+    final labelColor = widget.isActive ? const Color(0xFF94C494) : const Color(0xFF888888);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -263,17 +263,16 @@ class _SessionTabState extends State<SessionTab> {
             ? null
             : (_) => _closeThisTab(),
         child: Container(
-          height: 38,
+          margin: const EdgeInsets.only(top: 10, right: 3),
+          height: 34,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: widget.isActive
-                ? const Color(0xFF1C1C1C)
+                ? const Color(0xFF101010)
                 : _hovered
                     ? const Color(0xFF141414)
                     : Colors.transparent,
-            border: widget.isActive
-                ? const Border(bottom: BorderSide(color: AppColors.accent, width: 2))
-                : null,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

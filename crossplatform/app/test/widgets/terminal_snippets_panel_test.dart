@@ -101,7 +101,7 @@ void main() {
         ],
         child: const MaterialApp(
           home: Scaffold(
-            body: BroadcastToolbar(),
+            body: WorkspaceRail(left: true),
           ),
         ),
       ),

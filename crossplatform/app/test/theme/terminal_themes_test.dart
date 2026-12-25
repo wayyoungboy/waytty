@@ -24,9 +24,10 @@ void main() {
     expect(names.toSet().length, names.length);
   });
 
-  test('catalog contains the nine added themes', () {
-    expect(kTerminalThemes.length, 44);
+  test('catalog contains the desktop default and added themes', () {
+    expect(kTerminalThemes.length, 45);
     const added = [
+      'Midnight',
       'Kanagawa Dragon',
       'Kanagawa Lotus',
       'Tokyo Night Day',

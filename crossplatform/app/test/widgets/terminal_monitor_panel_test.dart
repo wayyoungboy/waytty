@@ -135,9 +135,9 @@ void main() {
             width: width,
             child: toolbar
                 ? Consumer<TerminalLayoutProvider>(
-                    builder: (_, value, _) => Column(
+                    builder: (_, value, _) => Row(
                       children: [
-                        const BroadcastToolbar(),
+                        const WorkspaceRail(left: false),
                         if (value.monitorPanelVisible)
                           const Expanded(child: TerminalMonitorPanel()),
                       ],
@@ -338,7 +338,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(app(width: 800, toolbar: true));
-    await tester.tap(find.text('监控'));
+    await tester.tap(find.byTooltip('监控'));
     expect(layout.monitorPanelVisible, isTrue);
     layout.toggleSidePanel(SidePanel.terminalConfig);
     expect(layout.monitorPanelVisible, isFalse);

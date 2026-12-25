@@ -10,11 +10,14 @@ import '../providers/session_provider.dart';
 import '../services/audit_service.dart';
 import '../services/path_completion.dart';
 import 'suggestion_popup.dart';
+import 'workspace_chrome.dart';
 
 class TerminalInputBar extends StatefulWidget {
+  static const barHeight = 40.0;
   final String sessionId;
   final void Function(String command) onSubmit;
   final VoidCallback onDismiss;
+  final bool autofocus, broadcast;
 
   /// Current shell-integration cwd (null when unknown) — enables cwd-aware
   /// path completion.
@@ -28,6 +31,8 @@ class TerminalInputBar extends StatefulWidget {
     required this.sessionId,
     required this.onSubmit,
     required this.onDismiss,
+    this.autofocus = true,
+    this.broadcast = false,
     this.cwd,
     this.listDir,
   });
@@ -47,8 +52,20 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
   @override
   void initState() {
     super.initState();
-    _focus.requestFocus();
+    if (widget.autofocus) _focus.requestFocus();
     _controller.addListener(_onTextChanged);
+    _focus.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() {
+    if (!_focus.hasFocus) {
+      _debounce?.cancel();
+      _completionSeq++;
+      setState(() {
+        _suggestions = [];
+        _selectedIndex = -1;
+      });
+    }
   }
 
   void _onTextChanged() {
@@ -61,19 +78,35 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
       _debounce?.cancel();
       _completionSeq++;
       setState(() {
-        _suggestions = history.suggestions(widget.sessionId, text);
+        _suggestions = history
+            .suggestions(widget.sessionId, text)
+            .take(8)
+            .toList();
         _selectedIndex = -1;
       });
       return;
     }
     // Path completion: list the remote dir (debounced + stale-guarded).
     _debounce?.cancel();
+    setState(() {
+      _suggestions = [];
+      _selectedIndex = -1;
+    });
     final seq = ++_completionSeq;
     _debounce = Timer(const Duration(milliseconds: 120), () async {
-      final entries = await widget.listDir!(plan.dir);
+      List<String> entries;
+      try {
+        entries = await widget.listDir!(plan.dir);
+      } catch (_) {
+        entries = const [];
+      }
       if (!mounted || seq != _completionSeq) return; // stale keystroke
       setState(() {
-        _suggestions = mergePathSuggestions(text, plan, entries);
+        _suggestions = mergePathSuggestions(
+          text,
+          plan,
+          entries,
+        ).take(8).toList();
         _selectedIndex = -1;
       });
     });
@@ -81,18 +114,24 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
 
   void _submit(String command) {
     if (command.trim().isEmpty) return;
-    context.read<CommandHistoryProvider>().recordCommand(widget.sessionId, command);
+    context.read<CommandHistoryProvider>().recordCommand(
+      widget.sessionId,
+      command,
+    );
     try {
       final audit = context.read<AuditService>();
-      final host =
-          context.read<SessionProvider>().hostForSession(widget.sessionId);
-      audit.record(AuditEvent.now(
-        type: AuditEventType.input,
-        host: host,
-        sessionId: widget.sessionId,
-        command: command,
-        meta: const {'source': 'input-bar'},
-      ));
+      final host = context.read<SessionProvider>().hostForSession(
+        widget.sessionId,
+      );
+      audit.record(
+        AuditEvent.now(
+          type: AuditEventType.input,
+          host: host,
+          sessionId: widget.sessionId,
+          command: command,
+          meta: const {'source': 'input-bar'},
+        ),
+      );
     } on ProviderNotFoundException {
       // Panes pumped without audit wiring (tests).
     }
@@ -110,9 +149,7 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
 
     if (event.logicalKey == LogicalKeyboardKey.tab) {
       if (_suggestions.isNotEmpty) {
-        final completion = _suggestions[max(0, _selectedIndex)];
-        _controller.text = completion;
-        _controller.selection = TextSelection.collapsed(offset: completion.length);
+        _fill(_suggestions[max(0, _selectedIndex)]);
       }
       return KeyEventResult.handled;
     }
@@ -120,7 +157,10 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
       if (_suggestions.isNotEmpty) {
         setState(() {
-          _selectedIndex = (_selectedIndex - 1).clamp(-1, _suggestions.length - 1);
+          _selectedIndex = (_selectedIndex - 1).clamp(
+            -1,
+            _suggestions.length - 1,
+          );
         });
       } else {
         final cmd = provider.navigateUp(widget.sessionId);
@@ -132,7 +172,10 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
       if (_suggestions.isNotEmpty) {
         setState(() {
-          _selectedIndex = (_selectedIndex + 1).clamp(-1, _suggestions.length - 1);
+          _selectedIndex = (_selectedIndex + 1).clamp(
+            -1,
+            _suggestions.length - 1,
+          );
         });
       } else {
         final cmd = provider.navigateDown(widget.sessionId);
@@ -162,44 +205,149 @@ class _TerminalInputBarState extends State<TerminalInputBar> {
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
+    _focus.removeListener(_onFocusChanged);
     _focus.dispose();
     super.dispose();
   }
 
+  void _fill(String command) {
+    _controller.value = TextEditingValue(
+      text: command,
+      selection: TextSelection.collapsed(offset: command.length),
+    );
+    _debounce?.cancel();
+    _completionSeq++;
+    setState(() {
+      _suggestions = [];
+      _selectedIndex = -1;
+    });
+    _focus.requestFocus();
+  }
+
+  void _history() {
+    final commands = context
+        .read<CommandHistoryProvider>()
+        .historyFor(widget.sessionId)
+        .entries;
+    if (commands.isEmpty && _suggestions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: LText('No command history yet'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _debounce?.cancel();
+      _completionSeq++;
+      _selectedIndex = -1;
+      _suggestions = _suggestions.isEmpty ? commands.take(8).toList() : [];
+    });
+    _focus.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (_suggestions.isNotEmpty)
-          SuggestionPopup(
-            suggestions: _suggestions,
-            selectedIndex: _selectedIndex,
-            onSelect: _submit,
-          ),
-        Focus(
-          focusNode: _focus,
-          onKeyEvent: _handleKey,
-          child: TextField(
-            controller: _controller,
-            style: const TextStyle(
-              color: Color(0xFFD4D4D4),
-              fontFamily: 'monospace',
-              fontSize: 13,
+    final accent = widget.broadcast ? Colors.amber : workspaceGreen;
+    return TextFieldTapRegion(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_suggestions.isNotEmpty)
+            SuggestionPopup(
+              suggestions: _suggestions,
+              selectedIndex: _selectedIndex,
+              onSelect: _fill,
             ),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: const Color(0xFF141414),
-              hintText: tr(context, "Type command… (↑↓ history/suggestions, Tab complete, Esc dismiss)"),
-              hintStyle: const TextStyle(color: Color(0xFF555555)),
-              border: const OutlineInputBorder(borderSide: BorderSide.none),
-              prefixIcon: const Icon(Icons.terminal, color: Color(0xFF22C55E), size: 16),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          Container(
+            key: const ValueKey('command-bar'),
+            height: TerminalInputBar.barHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            decoration: const BoxDecoration(
+              color: Color(0xFF131313),
+              border: Border(top: workspaceDivider),
             ),
-            onSubmitted: _submit,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: widget.broadcast
+                      ? Colors.amber
+                      : const Color(0xFF393939),
+                ),
+                color: const Color(0xFF191919),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Icon(
+                    widget.broadcast ? Icons.cell_tower : Icons.terminal,
+                    size: 16,
+                    color: accent,
+                  ),
+                  if (widget.broadcast)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 4),
+                      child: LText(
+                        'Broadcast',
+                        style: TextStyle(color: Colors.amber, fontSize: 11),
+                      ),
+                    ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Focus(
+                      onKeyEvent: _handleKey,
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focus,
+                        style: const TextStyle(
+                          color: Color(0xFFE3E3E3),
+                          fontFamily: 'MesloLGS NF',
+                          fontFamilyFallback: ['SF Pro Display'],
+                          fontSize: 12,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: tr(
+                            context,
+                            widget.broadcast
+                                ? 'Broadcast to writable panes'
+                                : 'Enter command',
+                          ),
+                          hintStyle: const TextStyle(
+                            fontFamily: 'SF Pro Display',
+                            color: Color(0xFF929292),
+                            fontSize: 12,
+                          ),
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                        ),
+                        onEditingComplete: () {},
+                        onSubmitted: _submit,
+                      ),
+                    ),
+                  ),
+                  WorkspaceButton(Icons.history, 'History', _history, size: 15),
+                  const VerticalDivider(width: 8, indent: 7, endIndent: 7),
+                  WorkspaceButton(
+                    Icons.send_outlined,
+                    widget.broadcast ? 'Broadcast' : 'Send command',
+                    () => _submit(_controller.text),
+                    size: 15,
+                    selected: true,
+                  ),
+                  WorkspaceButton(
+                    Icons.close,
+                    'Close command bar',
+                    widget.onDismiss,
+                    size: 14,
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

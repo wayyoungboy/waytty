@@ -14,6 +14,8 @@ import '../services/ssh_service.dart';
 import '../services/system_stats_service.dart';
 import '../theme/app_theme.dart';
 import 'cpu_monitor_section.dart';
+import 'workspace_chrome.dart';
+import 'monitor_cards.dart';
 
 class ServerMonitorSheet extends StatefulWidget {
   final Host host;
@@ -175,25 +177,9 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
         context.read<HostProvider?>()?.rememberCapacity(widget.host, s);
         setState(() {
           _rates.clear();
-          final previous = _snapshot;
-          if (previous != null && s.uptime > previous.uptime) {
-            for (final net in s.network) {
-              final last = previous.network
-                  .where((n) => n.interface == net.interface)
-                  .firstOrNull;
-              if (last != null &&
-                  net.rxBytes >= last.rxBytes &&
-                  net.txBytes >= last.txBytes) {
-                final seconds =
-                    (s.uptime - previous.uptime).inMilliseconds / 1000;
-                _rates[net.interface] = NetworkStatsDelta(
-                  rxBytesPerSec: ((net.rxBytes - last.rxBytes) / seconds)
-                      .round(),
-                  txBytesPerSec: ((net.txBytes - last.txBytes) / seconds)
-                      .round(),
-                );
-              }
-            }
+          for (final net in s.network) {
+            final rate = s.networkRate(net, _snapshot);
+            if (rate != null) _rates[net.interface] = rate;
           }
           _snapshot = s;
           _statsError = null;
@@ -245,9 +231,8 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
     if (widget.embedded) {
       return Column(
         children: [
-          const SizedBox(height: 10),
           _header(),
-          Expanded(child: _connected ? _body(null) : _notConnected()),
+          Expanded(child: _connected ? _dashboard() : _notConnected()),
         ],
       );
     }
@@ -285,7 +270,9 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
   );
 
   Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    padding: widget.embedded
+        ? const EdgeInsets.symmetric(horizontal: 8)
+        : const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Row(
       children: [
         Expanded(
@@ -293,10 +280,10 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
             widget.host.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+              fontSize: widget.embedded ? 12 : 16,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
@@ -322,7 +309,11 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
               _paused ? 'Resume monitoring' : 'Pause monitoring',
             ),
             icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 17),
-            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 32),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             onPressed: () => setState(() {
               _paused = !_paused;
               if (_paused) {
@@ -335,7 +326,11 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
           IconButton(
             tooltip: tr(context, 'Refresh'),
             icon: const Icon(Icons.refresh, size: 17),
-            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 32),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             onPressed: _paused
                 ? null
                 : () {
@@ -354,6 +349,81 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
       style: TextStyle(color: AppColors.textSecondary),
     ),
   );
+
+  Widget _dashboard() {
+    final snapshot = _snapshot;
+    return ListView(
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, 20),
+      children: [
+        if (_statsError != null)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: LText(
+              _statsError ==
+                      'Monitoring requires a Linux host with /proc access'
+                  ? _statsError!
+                  : LMessage('Failed to load stats: {0}', [_statsError]),
+              style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+            ),
+          ),
+        if (snapshot == null && _statsError == null)
+          const LinearProgressIndicator(color: workspaceGreen)
+        else if (snapshot != null) ...[
+          MonitorCards(
+            host: widget.host,
+            snapshot: snapshot,
+            history: _history,
+            rates: _rates,
+            stale: _statsError != null,
+          ),
+          MonitorCard(
+            icon: Icons.settings_ethernet,
+            title: 'PORTS',
+            child: _portsSection(snapshot.ports),
+          ),
+          MonitorCard(
+            icon: Icons.shield_outlined,
+            title: 'FIREWALL',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_firewallError != null)
+                  LText(
+                    LMessage('Failed to load firewall: {0}', [_firewallError]),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.redAccent,
+                    ),
+                  ),
+                if (_firewall != null)
+                  _firewallSection(_firewall!)
+                else if (_firewallError == null)
+                  const LinearProgressIndicator(color: workspaceGreen),
+              ],
+            ),
+          ),
+          Center(
+            child: LText(
+              LMessage('Updated {0} · every 5 seconds', [
+                snapshot.timestamp
+                    .toLocal()
+                    .toString()
+                    .split(' ')
+                    .last
+                    .split('.')
+                    .first,
+              ]),
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 10,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 
   Widget _body(ScrollController? ctrl) => ListView(
     controller: ctrl,
@@ -672,7 +742,8 @@ class ServerMonitorSheetState extends State<ServerMonitorSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          runSpacing: 4,
           children: [
             _chip(fw.type.name, AppColors.accent),
             const SizedBox(width: 6),

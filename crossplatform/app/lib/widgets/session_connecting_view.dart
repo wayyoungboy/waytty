@@ -103,7 +103,7 @@ class _SessionConnectingViewState extends State<SessionConnectingView>
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(constraints.maxWidth < 340 ? 8 : 24),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
                   child: Container(
@@ -112,7 +112,10 @@ class _SessionConnectingViewState extends State<SessionConnectingView>
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppColors.border),
                     ),
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: constraints.maxWidth < 340 ? 10 : 20,
+                      vertical: 18,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,11 +130,12 @@ class _SessionConnectingViewState extends State<SessionConnectingView>
               const SizedBox(height: 14),
               LText(message, style: TextStyle(color: messageColor, fontSize: 12.5)),
               const SizedBox(height: 18),
-              Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
                 children: [
                   _PillButton(label: tr(context, "Close"), onTap: widget.onClose),
                   if (canRetry) ...[
-                    const SizedBox(width: 10),
                     _PillButton(
                       label: tr(context, "Retry"),
                       accent: true,
@@ -157,7 +161,11 @@ class _SessionConnectingViewState extends State<SessionConnectingView>
   }
 
   Widget _header(Host host) {
-    return Row(
+    final logButton = _PillButton(
+      label: tr(context, _showLogs ? "Hide logs" : "Show logs"),
+      onTap: () => setState(() => _showLogs = !_showLogs),
+    );
+    final identity = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         _OsAvatar(detectedOs: host.detectedOs),
@@ -187,12 +195,21 @@ class _SessionConnectingViewState extends State<SessionConnectingView>
             ],
           ),
         ),
-        const SizedBox(width: 12),
-        _PillButton(
-          label: tr(context, _showLogs ? "Hide logs" : "Show logs"),
-          onTap: () => setState(() => _showLogs = !_showLogs),
-        ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < 260
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [identity, const SizedBox(height: 10), logButton],
+            )
+          : Row(
+              children: [
+                Expanded(child: identity),
+                const SizedBox(width: 12),
+                logButton,
+              ],
+            ),
     );
   }
 }

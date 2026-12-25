@@ -516,7 +516,9 @@ class _WayttyAppState extends State<WayttyApp> with WindowListener {
           p.init();
           return p;
         }),
-        ChangeNotifierProvider(create: (_) => TerminalLayoutProvider()),
+        ChangeNotifierProvider(create: (_) => isMobilePlatform
+            ? TerminalLayoutProvider()
+            : TerminalLayoutProvider.desktop()),
         ChangeNotifierProvider(create: (_) => AiChatProvider()),
         ChangeNotifierProvider.value(value: _snippetProvider),
         ChangeNotifierProvider.value(value: _pluginProvider),

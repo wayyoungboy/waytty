@@ -15,7 +15,6 @@ import '../services/hotkey_service.dart';
 import '../theme/terminal_themes.dart';
 import '../util/terminal_appearance.dart';
 import 'command_gutter.dart';
-import 'record_button.dart';
 import 'session_connecting_view.dart';
 import 'suggestion_popup.dart';
 import 'terminal_context_menu.dart';
@@ -438,7 +437,7 @@ class _TerminalWidgetState extends State<_TerminalWidget> {
             fontFamily: appearance.fontFamily,
           ),
           // Leave room for the gutter so it never occludes column-0 text.
-          padding: showGutter ? const EdgeInsets.only(left: 10) : EdgeInsets.zero,
+          padding: EdgeInsets.fromLTRB(showGutter ? 20 : 7, 3, 5, 2),
           autofocus: !_searchVisible,
           keywordRules: keywordRules,
           onKeyEvent: _handleKey,
@@ -451,10 +450,11 @@ class _TerminalWidgetState extends State<_TerminalWidget> {
         ),
         if (showGutter)
           Positioned(
-            left: 0,
-            top: 0,
+            left: 3,
+            top: 3,
             bottom: 0,
             child: CommandGutter(
+              width: 12,
               sessionId: widget.session.id,
               scrollController: _scrollController,
               lineHeight: appearance.fontSize * 1.2,
@@ -485,11 +485,6 @@ class _TerminalWidgetState extends State<_TerminalWidget> {
               onClose: _closeSearch,
             ),
           ),
-        Positioned(
-          top: _searchVisible ? 44 : 8,
-          right: 8,
-          child: RecordButton(session: widget.session),
-        ),
         if (_suggestions.isNotEmpty)
           Positioned(
             bottom: 8,

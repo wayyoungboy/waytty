@@ -7,10 +7,12 @@ import '../theme/app_theme.dart';
 
 /// The view selection only changes presentation; every poll samples all CPUs.
 class CpuMonitorSection extends StatefulWidget {
+  final bool compact;
   final SystemSnapshot snapshot;
   final List<SystemSnapshot> history;
   const CpuMonitorSection({
     super.key,
+    this.compact = false,
     required this.snapshot,
     required this.history,
   });
@@ -22,7 +24,7 @@ class CpuMonitorSection extends StatefulWidget {
 class _CpuMonitorSectionState extends State<CpuMonitorSection> {
   static const _overall = 'overall';
   static const _all = 'all';
-  String _selected = _overall;
+  late String _selected = widget.compact ? _all : _overall;
   final _scroll = ScrollController();
 
   @override
@@ -50,6 +52,7 @@ class _CpuMonitorSectionState extends State<CpuMonitorSection> {
     final coreId = _selected.startsWith('core:')
         ? int.parse(_selected.substring(5))
         : null;
+    if (widget.compact) return _compactView(ids, coreId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -60,37 +63,7 @@ class _CpuMonitorSectionState extends State<CpuMonitorSection> {
               style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
             ),
             const SizedBox(width: 12),
-            Expanded(
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _selected,
-                  isExpanded: true,
-                  isDense: true,
-                  menuMaxHeight: 280,
-                  dropdownColor: AppColors.card,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textPrimary, fontSize: 12),
-                  items: [
-                    const DropdownMenuItem(
-                      value: _overall,
-                      child: LText('Overall'),
-                    ),
-                    const DropdownMenuItem(
-                      value: _all,
-                      child: LText('All cores'),
-                    ),
-                    for (final id in ids)
-                      DropdownMenuItem(
-                        value: 'core:$id',
-                        child: LText(LMessage('Core {0}', [id])),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _selected = value);
-                  },
-                ),
-              ),
-            ),
+            Expanded(child: DropdownButtonHideUnderline(child: _selector(ids))),
           ],
         ),
         const SizedBox(height: 6),
@@ -170,6 +143,151 @@ class _CpuMonitorSectionState extends State<CpuMonitorSection> {
       ],
     );
   }
+
+  Widget _selector(List<int> ids) => DropdownButton<String>(
+    value: _selected,
+    isExpanded: true,
+    isDense: true,
+    menuMaxHeight: 280,
+    dropdownColor: AppColors.card,
+    iconSize: 16,
+    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: AppColors.textPrimary,
+      fontSize: widget.compact ? 11 : 12,
+    ),
+    items: [
+      const DropdownMenuItem(
+        value: _overall,
+        child: LText('Overall', maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+      const DropdownMenuItem(
+        value: _all,
+        child: LText('All cores', maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+      for (final id in ids)
+        DropdownMenuItem(
+          value: 'core:$id',
+          child: LText(
+            LMessage('Core {0}', [id]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+    ],
+    onChanged: (value) {
+      if (value != null) setState(() => _selected = value);
+    },
+  );
+
+  Widget _compactView(List<int> ids, int? core) {
+    final s = widget.snapshot;
+    final current = core != null
+        ? s.cpuCorePercent[core]
+        : s.cpuAvailable
+        ? s.cpuPercent
+        : null;
+    return Column(
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.memory_outlined,
+              size: 16,
+              color: Color(0xFF87BB87),
+            ),
+            const SizedBox(width: 7),
+            const LText('CPU', style: TextStyle(fontSize: 12)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 24,
+                child: CustomPaint(
+                  painter: _CpuTrendPainter(
+                    widget.history
+                        .map(
+                          (item) => core == null
+                              ? item.cpuAvailable
+                                    ? item.cpuPercent
+                                    : null
+                              : item.cpuCorePercent[core],
+                        )
+                        .toList(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 82,
+              child: DropdownButtonHideUnderline(child: _selector(ids)),
+            ),
+          ],
+        ),
+        const Divider(height: 14, color: Color(0xFF303030)),
+        if (core != null || _selected == _overall || ids.isEmpty)
+          _compactMeter(core == null ? 'Σ' : '$core', current)
+        else ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              current == null ? '—' : '${current.toStringAsFixed(1)}%',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF96CB96)),
+            ),
+          ),
+          SizedBox(
+            height: math.min(ids.length * 22.0, 132.0),
+            child: Scrollbar(
+              controller: _scroll,
+              thumbVisibility: ids.length > 6,
+              child: ListView.builder(
+                controller: _scroll,
+                primary: false,
+                padding: EdgeInsets.zero,
+                itemCount: ids.length,
+                itemExtent: 22,
+                itemBuilder: (_, index) => _compactMeter(
+                  '${ids[index]}',
+                  s.cpuCorePercent[ids[index]],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _compactMeter(String label, double? value) => SizedBox(
+    height: 22,
+    child: Row(
+      children: [
+        SizedBox(
+          width: 28,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 11),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        Expanded(
+          child: SizedBox(
+            height: 12,
+            child: CustomPaint(painter: _Segments(value)),
+          ),
+        ),
+        SizedBox(
+          width: 64,
+          child: Text(
+            value == null ? '—' : '${value.toStringAsFixed(1)}%',
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 11),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _meter(
     double? percent,
@@ -281,4 +399,32 @@ class _CpuTrendPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CpuTrendPainter oldDelegate) =>
       !listEquals(values, oldDelegate.values);
+}
+
+class _Segments extends CustomPainter {
+  const _Segments(this.value);
+  final double? value;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final count = math.max(1, (size.width / 4).floor());
+    final step = size.width / count;
+    final paint = Paint();
+    for (var i = 0; i < count; i++) {
+      final lit = value != null && i / count < value! / 100;
+      paint.color = !lit
+          ? const Color(0xFF2E2E2E)
+          : i / count > .85
+          ? const Color(0xFFDA7962)
+          : i / count > .65
+          ? const Color(0xFFE2BA60)
+          : const Color(0xFF81BC7A);
+      canvas.drawRect(
+        Rect.fromLTWH(i * step, 0, math.max(0, step - 1), size.height),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Segments old) => value != old.value;
 }

@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xterm/xterm.dart' as xterm;
 
+import '../platform/runtime_platform.dart';
 import '../models/keyword_highlight_rule.dart';
 import '../models/shell_profile.dart';
 
@@ -20,7 +21,7 @@ class SettingsProvider extends ChangeNotifier {
   int reconnectAttempts = 0;
   int keepAliveInterval = 10;
   double fontSize = 13;
-  String terminalTheme = 'Dracula';
+  String terminalTheme = isMobilePlatform ? 'Dracula' : 'Midnight';
   bool networkStatsEnabled = false;
   bool tmuxEnabled = false;
   bool commandNotificationsEnabled = false;
@@ -111,7 +112,7 @@ class SettingsProvider extends ChangeNotifier {
     reconnectAttempts = prefs.getInt('reconnectAttempts') ?? 0;
     keepAliveInterval = prefs.getInt('keepAliveInterval') ?? 10;
     fontSize = prefs.getDouble('fontSize') ?? 13;
-    terminalTheme = prefs.getString('terminalTheme') ?? 'Dracula';
+    terminalTheme = prefs.getString('terminalTheme') ?? (isMobilePlatform ? 'Dracula' : 'Midnight');
     networkStatsEnabled = prefs.getBool('networkStatsEnabled') ?? false;
     tmuxEnabled = prefs.getBool('tmuxEnabled') ?? false;
     commandNotificationsEnabled = prefs.getBool('commandNotificationsEnabled') ?? false;
